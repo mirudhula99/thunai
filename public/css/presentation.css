@@ -107,6 +107,148 @@
     pointer-events: none;
   }
 
+  /* ---- Locked one-screen page (framed view only): the document never
+     scrolls; header and footer are slim strips, columns scroll inside. ---- */
+  :root:not([data-layout="plain"]),
+  :root:not([data-layout="plain"]) body {
+    height: 100%;
+    overflow: hidden;
+  }
+  :root:not([data-layout="plain"]) body {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  :root:not([data-layout="plain"]) .stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-width: 1280px;
+    padding: 6px 24px 0;
+    align-items: flex-start;
+    overflow-y: auto; /* only matters at 960-1179px where phrases sit under the phone */
+    scrollbar-width: none;
+  }
+
+  /* Header: title only. The description stays in the DOM (readable by
+     screen readers) and floats in on hover / keyboard focus. It is hidden
+     with opacity, not display:none or visibility:hidden, for that reason. */
+  :root:not([data-layout="plain"]) .judge-head {
+    position: relative;
+    z-index: 70;
+    flex: none;
+    max-width: none;
+    padding: 8px 24px 0;
+    text-align: center;
+  }
+  :root:not([data-layout="plain"]) .judge-title { margin: 0; gap: 10px; }
+  :root:not([data-layout="plain"]) .judge-title-ta { font-size: 1.5rem; line-height: 1.3; }
+  :root:not([data-layout="plain"]) .judge-title-en { font-size: 0.75rem; }
+  :root:not([data-layout="plain"]) .judge-line,
+  :root:not([data-layout="plain"]) .judge-foot p {
+    position: absolute;
+    left: 50%;
+    z-index: 75;
+    width: min(680px, 92vw);
+    margin: 0;
+    padding: 14px 18px;
+    text-align: left;
+    background: rgba(26, 28, 33, 0.96);
+    border: 1px solid var(--line-strong, #3a3e48);
+    border-radius: 12px;
+    box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.8);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 6px);
+    transition: opacity 160ms ease, transform 160ms ease;
+  }
+  :root:not([data-layout="plain"]) .judge-line { top: 100%; font-size: 0.9375rem; line-height: 1.6; }
+  :root:not([data-layout="plain"]) .judge-head:hover .judge-line,
+  :root:not([data-layout="plain"]) .judge-head:focus-visible .judge-line,
+  :root:not([data-layout="plain"]) .judge-head:focus-within .judge-line,
+  :root:not([data-layout="plain"]) .judge-foot:hover p,
+  :root:not([data-layout="plain"]) .judge-foot:focus-visible p,
+  :root:not([data-layout="plain"]) .judge-foot:focus-within p {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  :root:not([data-layout="plain"]) .judge-head:focus-visible,
+  :root:not([data-layout="plain"]) .judge-foot:focus-visible {
+    outline: 3px solid var(--focus, #fbbf24);
+    outline-offset: -3px;
+    border-radius: 12px;
+  }
+
+  /* Footer: a slim strip with a chip; the honest-limit note pops up above it.
+     The strip is tall enough to hold the fixed toggle and team badge. */
+  :root:not([data-layout="plain"]) .judge-foot {
+    position: relative;
+    z-index: 70;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-width: none;
+    height: 52px;
+    margin: 0;
+    padding: 0 24px;
+    border-top: 0;
+  }
+  :root:not([data-layout="plain"]) .judge-foot h2 {
+    margin: 0;
+    padding: 5px 14px;
+    border: 1px solid var(--line-strong, #3a3e48);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    font-size: 0.6875rem;
+    cursor: help;
+  }
+  :root:not([data-layout="plain"]) .judge-foot h2::before {
+    content: "i";
+    display: inline-grid;
+    place-items: center;
+    width: 14px;
+    height: 14px;
+    margin-right: 8px;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    font-size: 0.625rem;
+    font-style: italic;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  :root:not([data-layout="plain"]) .judge-foot p { bottom: 100%; width: min(760px, 92vw); font-size: 0.875rem; line-height: 1.65; }
+
+  /* Phone, phrases and demo panel side by side; each scrolls inside the
+     phone's fitted height instead of growing the page. */
+  @media (min-width: 1180px) {
+    :root:not([data-layout="plain"]) .phone-wrap {
+      flex: 0 1 auto;
+      flex-direction: row;
+      align-items: flex-start;
+      gap: 20px;
+      width: auto;
+      max-width: none;
+    }
+    :root:not([data-layout="plain"]) .phone { flex: none; }
+    :root:not([data-layout="plain"]) .phrases {
+      flex: 0 1 340px;
+      width: 340px;
+      min-width: 240px;
+      margin-top: calc(14px * var(--fit-phone, 1));
+      max-height: calc(784px * var(--fit-phone, 1));
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+    :root:not([data-layout="plain"]) .panel {
+      margin-top: calc(14px * var(--fit-phone, 1));
+      max-height: calc(784px * var(--fit-phone, 1));
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+  }
+
   /* ---- Side keys. JS sets left/top/width/height to the phone's box. ---- */
   .device-keys {
     display: block;
@@ -141,7 +283,7 @@
     align-items: center;
     position: fixed;
     right: 14px;
-    bottom: 14px;
+    bottom: 4px;
     z-index: 80;
     gap: 2px;
     padding: 4px;
@@ -179,7 +321,7 @@
     align-items: center;
     position: fixed;
     left: 0;
-    bottom: 16px;
+    bottom: 8px;
     z-index: 80;
     padding: 5px 8px 5px 14px;
     border: 1px solid rgba(255, 255, 255, 0.22);

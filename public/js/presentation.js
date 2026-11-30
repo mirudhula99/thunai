@@ -8,13 +8,12 @@ const LS_LAYOUT = 'thunai.layout'; // 'framed' | 'plain'
 const LS_WALL = 'thunai.wall';     // 'plain' | 'grid' | 'doodle'
 const WALLS = ['plain', 'grid', 'doodle'];
 const WALL_NAMES = { plain: 'Plain gradient', grid: 'Grid', doodle: 'Rupee doodles' };
-const TEAM = { name: 'Finance Tours', members: ['Bhoopesh', 'Mirudhula'] };
+const TEAM = { name: 'Merge Conflict', members: ['Bhoopesh', 'Mirudhula'] };
 
-// Phone visual box = 390 + 2 * 13.5px bezel highlight + ~14px of side key =
-// about 440 wide; 784 tall + 2 * 14 margin + drop shadow = about 840 tall.
-// 48 is breathing room, same as the reference. Capped at 1.1.
+// Phone visual box = 784 tall (760 viewport + 24) + 2 * 14px margin = 812.
+// Width = 390 + bezel highlight + side keys, about 440.
 const FIT_W = 440;
-const FIT_H = 840;
+const FIT_H = 812;
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -56,10 +55,20 @@ const MASCOT = '<svg xmlns="' + NS + '" viewBox="0 0 40 40" aria-hidden="true" f
   '<g class="tb-arm"><path d="M33 22q4-1 4.5-6" fill="none" stroke="#f97316" stroke-width="3" stroke-linecap="round"/></g>' +
   '</svg>';
 
+// Fit to the room the phone actually has: the viewport minus the compact
+// header, footer strip and the stage's vertical padding. Never scales above 1.
 function fitDevice() {
+  const head = document.querySelector('.judge-head');
+  const stage = document.querySelector('.stage');
+  const foot = document.querySelector('.judge-foot');
+  let used = (head ? head.offsetHeight : 0) + (foot ? foot.offsetHeight : 0);
+  if (stage) {
+    const cs = getComputedStyle(stage);
+    used += (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  }
   const w = innerWidth - 48;
-  const h = innerHeight - 48;
-  const fit = Math.max(0.3, Math.min(1.1, w / FIT_W, h / FIT_H));
+  const h = innerHeight - used - 8;
+  const fit = Math.max(0.3, Math.min(1, w / FIT_W, h / FIT_H));
   document.documentElement.style.setProperty('--fit-phone', String(fit));
 }
 
@@ -143,6 +152,7 @@ export function initPresentation() {
       else delete root.dataset.layout;
       btnFramed.setAttribute('aria-pressed', String(layout === 'framed'));
       btnPlain.setAttribute('aria-pressed', String(layout === 'plain'));
+      fitDevice();
       queueKeys();
     }
     function applyWall() {
@@ -202,11 +212,20 @@ export function initPresentation() {
     window.addEventListener('resize', function () { fitDevice(); queueKeys(); });
     window.addEventListener('load', queueKeys);
     if ('ResizeObserver' in window) {
-      const ro = new ResizeObserver(queueKeys);
+      const ro = new ResizeObserver(function () { fitDevice(); queueKeys(); });
       ro.observe(body);
       const phone = document.getElementById('phone');
       if (phone) ro.observe(phone);
+      const head = document.querySelector('.judge-head');
+      if (head) ro.observe(head);
+      const foot = document.querySelector('.judge-foot');
+      if (foot) ro.observe(foot);
     }
+    // Header and footer reveal their text on hover/focus, so they must be focusable.
+    ['.judge-head', '.judge-foot'].forEach(function (sel) {
+      const n = document.querySelector(sel);
+      if (n && !n.hasAttribute('tabindex')) n.setAttribute('tabindex', '0');
+    });
     fitDevice();
   } catch (err) {
     // Presentation chrome is optional; never break the app.

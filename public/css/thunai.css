@@ -484,7 +484,11 @@
    -------------------------------------------------------------------------- */
 .notices {
   position: absolute;
-  top: 8px;
+  /* Clear the notch. In presentation mode a pill notch is drawn over the top
+     of the frame, and a notice sliding under it looked like a rendering bug.
+     Harmless at phone width, where there is no notch and the chips simply
+     sit a little lower over the app bar. */
+  top: 46px;
   left: 8px;
   right: 8px;
   z-index: 30;
@@ -496,10 +500,17 @@
 }
 
 .notice {
-  max-width: 100%;
-  padding: 6px 12px;
+  /* Compact on purpose. These say things like "no Tamil voice on this device"
+     and "key not set" - honest, required, and not the point of the screen.
+     Two lines maximum so a notice can never bury the app underneath it. */
+  max-width: 92%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding: 5px 11px;
   font-family: var(--font-ui);
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 600;
   line-height: 1.3;
   text-align: center;
