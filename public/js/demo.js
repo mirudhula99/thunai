@@ -87,6 +87,8 @@ export function wireDemoPanel({ thunai, mock, els }) {
     thunai.noticeText('Demo reset: bill back to ₹842, PIN attempts back to 3.');
   });
 
+  initMobileSheet();
+
   /* ---------------- keyboard shortcuts ---------------- */
 
   // Presenting with a clicker or from across a table is easier with keys
@@ -118,4 +120,94 @@ export function wireDemoPanel({ thunai, mock, els }) {
         break;
     }
   });
+}
+
+/* ------------------------------------------------------------------------
+ * Mobile bottom sheet (<= 900px, styled by css/mobile.css).
+ * Builds a handle, scrim and tabbed shell while the breakpoint matches and
+ * tears them down again above it, so desktop markup is never touched.
+ * Closes on scrim tap, Escape, grip tap, or a downward drag of the grip.
+ * ---------------------------------------------------------------------- */
+function initMobileSheet() {
+  const mql = window.matchMedia('(max-width: 900px)');
+  const root = document.documentElement;
+  const TABS = [['phrases', 'Phrases'], ['panel', 'Demo panel'], ['about', 'About']];
+  let parts = null;
+
+  const setOpen = (open) => {
+    if (!parts) return;
+    root.classList.toggle('m-open', open);
+    parts.scrim.hidden = !open;
+    parts.handle.setAttribute('aria-expanded', String(open));
+    parts.sheet.setAttribute('aria-hidden', String(!open));
+    if (open) parts.tabs.querySelector('[aria-selected="true"]').focus();
+    else if (parts.sheet.contains(document.activeElement)) parts.handle.focus();
+  };
+
+  const setTab = (name) => {
+    root.dataset.mTab = name;
+    for (const b of parts.tabs.children) b.setAttribute('aria-selected', String(b.dataset.tab === name));
+  };
+
+  const onKey = (e) => {
+    if (e.key === 'Escape' && root.classList.contains('m-open')) setOpen(false);
+  };
+
+  const build = () => {
+    const el = (tag, cls, attrs = {}) => {
+      const n = document.createElement(tag);
+      n.className = cls;
+      for (const k in attrs) n.setAttribute(k, attrs[k]);
+      return n;
+    };
+    const handle = el('button', 'm-handle', { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'm-sheet' });
+    handle.append('Phrases, demo panel and about');
+    const scrim = el('div', 'm-scrim', { 'aria-hidden': 'true' });
+    scrim.hidden = true;
+    const sheet = el('div', 'm-sheet', { id: 'm-sheet', 'aria-hidden': 'true' });
+    const grip = el('button', 'm-grip', { type: 'button', 'aria-label': 'Close' });
+    const tabs = el('div', 'm-tabs', { role: 'tablist' });
+    for (const [name, label] of TABS) {
+      const b = el('button', 'm-tab', { type: 'button', role: 'tab', 'data-tab': name });
+      b.textContent = label;
+      b.addEventListener('click', () => setTab(name));
+      tabs.appendChild(b);
+    }
+    sheet.append(grip, tabs);
+    document.body.append(handle, scrim, sheet);
+    parts = { handle, scrim, sheet, grip, tabs };
+    setTab('phrases');
+
+    handle.addEventListener('click', () => setOpen(true));
+    scrim.addEventListener('click', () => setOpen(false));
+
+    // Grip: tap closes; dragging down more than 60px closes.
+    let startY = null;
+    let moved = false;
+    grip.addEventListener('pointerdown', (e) => { startY = e.clientY; moved = false; grip.setPointerCapture(e.pointerId); });
+    grip.addEventListener('pointermove', (e) => {
+      if (startY === null) return;
+      const dy = e.clientY - startY;
+      if (Math.abs(dy) > 6) moved = true;
+      if (dy > 60) { startY = null; setOpen(false); }
+    });
+    grip.addEventListener('pointerup', () => { if (startY !== null && !moved) setOpen(false); startY = null; });
+    grip.addEventListener('pointercancel', () => { startY = null; });
+    document.addEventListener('keydown', onKey);
+  };
+
+  const teardown = () => {
+    if (!parts) return;
+    document.removeEventListener('keydown', onKey);
+    parts.handle.remove();
+    parts.scrim.remove();
+    parts.sheet.remove();
+    root.classList.remove('m-open');
+    delete root.dataset.mTab;
+    parts = null;
+  };
+
+  const sync = () => (mql.matches ? (parts || build()) : teardown());
+  mql.addEventListener('change', sync);
+  sync();
 }

@@ -1,0 +1,277 @@
+/* ==========================================================================
+   Thunai - mobile.css
+   Phones and small tablets (<= 900px). Link AFTER base.css / thunai.css.
+   The phone IS the app: it fills the screen. All judge chrome (phrases, demo
+   panel, honest-limit footer) lives in one bottom sheet opened from a handle
+   strip pinned BELOW the phone, so it can never cover the mic or caption.
+   The sheet shell, scrim, handle and tabs are built by js/demo.js (only while
+   this breakpoint matches); the three sections are the existing elements,
+   position:fixed inside the sheet, one visible at a time.
+   Nothing above 900px is touched.
+   The `html body` prefix on selectors below only raises specificity so these
+   rules beat base.css regardless of link order; no !important is used.
+   ========================================================================== */
+
+@keyframes m-scrim-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (max-width: 900px) {
+  :root {
+    --m-head: 44px;
+    --m-handle: 48px;
+    --m-sab: env(safe-area-inset-bottom, 0px);
+    --m-sat: env(safe-area-inset-top, 0px);
+    --m-sheet-h: min(84dvh, 700px);
+    --m-sheet-top: 76px;          /* grip + tab bar */
+    --m-ease: 280ms cubic-bezier(0.32, 0.72, 0, 1);
+    --bezel-w: 0px;
+    --phone-radius: 0px;
+  }
+
+  html { background: var(--bg); }
+
+  body {
+    min-height: 100dvh;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+  }
+
+  /* ---- 1. Compact one-line header ---------------------------------------- */
+  html body .judge-head {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-width: none;
+    height: calc(var(--m-head) + var(--m-sat));
+    padding: var(--m-sat) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
+    background: var(--bg-sunken);
+    border-bottom: 1px solid var(--line);
+  }
+  html body .judge-title { margin: 0; gap: 10px; line-height: 1; }
+  html body .judge-title-ta { font-size: 1.375rem; line-height: 1.3; }
+  html body .judge-title-en { font-size: 0.75rem; }
+  html body .judge-line { display: none; }
+
+  /* ---- 2. The phone owns the screen -------------------------------------- */
+  html body .stage {
+    display: block;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0 0 calc(var(--m-handle) + var(--m-sab));
+  }
+  html body .phone-wrap { display: block; width: 100%; max-width: none; }
+  html body .phone {
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  html body .phone::before,
+  html body .phone::after,
+  html body .phone-notch { display: none; }
+
+  html body .phone-viewport {
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    max-height: none;
+    height: calc(100vh - var(--m-head) - var(--m-handle) - var(--m-sat) - var(--m-sab));
+    height: calc(100dvh - var(--m-head) - var(--m-handle) - var(--m-sat) - var(--m-sab));
+    border-radius: 0;
+  }
+  /* Notices were offset to clear a notch that no longer exists. */
+  html body .notices { top: 10px; }
+
+  /* ---- 3. Handle strip, below the phone ---------------------------------- */
+  .m-handle {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 70;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: calc(var(--m-handle) + var(--m-sab));
+    padding: 0 16px var(--m-sab);
+    background: var(--bg-raised);
+    border: 0;
+    border-top: 1px solid var(--line-strong);
+    color: var(--ink);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .m-handle::before,
+  .m-grip::before {
+    content: '';
+    width: 40px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--ink-faint);
+  }
+  .m-handle:active { background: var(--bg-hover); }
+  .m-handle:focus-visible,
+  .m-grip:focus-visible,
+  .m-tab:focus-visible { outline-offset: -3px; }
+
+  /* ---- 4. Scrim + sheet shell -------------------------------------------- */
+  .m-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(0, 0, 0, 0.55);
+    -webkit-tap-highlight-color: transparent;
+    animation: m-scrim-in 200ms ease both;
+  }
+  .m-scrim[hidden] { display: none; }
+
+  .m-sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 90;
+    height: calc(var(--m-sheet-h) + var(--m-sab));
+    background: var(--bg-raised);
+    border: 1px solid var(--line-strong);
+    border-bottom: 0;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.5);
+    transform: translateY(105%);
+    visibility: hidden;
+    transition: transform var(--m-ease), visibility 0s linear 280ms;
+  }
+  .m-grip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 28px;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 18px 18px 0 0;
+    touch-action: none;
+    cursor: grab;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .m-tabs {
+    display: flex;
+    gap: 4px;
+    height: 48px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .m-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 6px;
+    background: none;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .m-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+
+  /* Sections ride with the shell: same transform, same transition. */
+  html body .phrases,
+  html body .panel,
+  html body .judge-foot {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 91;
+    width: auto;
+    max-width: none;
+    height: calc(var(--m-sheet-h) - var(--m-sheet-top) + var(--m-sab));
+    margin: 0;
+    padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(24px + var(--m-sab)) max(16px, env(safe-area-inset-left, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    transform: translateY(105%);
+    visibility: hidden;
+    transition: transform var(--m-ease), visibility 0s linear 280ms;
+  }
+
+  html.m-open .m-sheet,
+  html.m-open[data-m-tab="phrases"] body .phrases,
+  html.m-open[data-m-tab="panel"] body .panel,
+  html.m-open[data-m-tab="about"] body .judge-foot {
+    transform: none;
+    visibility: visible;
+    transition: transform var(--m-ease), visibility 0s;
+  }
+
+  html body .judge-foot h2 { display: none; }  /* the tab already says About */
+  html body .phrases-h { display: none; }      /* likewise; keep the no-mic hint: */
+  html body .phrases::before {
+    content: 'Works with no microphone. Tap a phrase to say it.';
+    display: block;
+    margin-bottom: 12px;
+    font-size: 0.8125rem;
+    color: var(--ink-faint);
+  }
+  html body .panel-h { display: none; }
+  html body .panel-sub { margin-top: 0; }
+
+  /* ---- 5. Phrases: the no-microphone path, big targets -------------------- */
+  html body .phrases-grid { gap: 10px; }
+  html body .phrase {
+    min-height: 64px;
+    padding: 12px 16px;
+    -webkit-tap-highlight-color: var(--accent-soft);
+  }
+  html body .phrase-ta { font-size: 1.375rem; overflow-wrap: anywhere; }
+  html body .phrase-rom { font-size: 0.875rem; overflow-wrap: anywhere; }
+
+  /* Panel controls: thumb-sized. */
+  html body .pbtn { min-height: 48px; -webkit-tap-highlight-color: var(--accent-soft); }
+  html body .switch { min-height: 48px; }
+  html body .nodes { max-height: 160px; }
+  html body .judge-foot p { font-size: 0.9375rem; }
+  html body .judge-foot code { overflow-wrap: anywhere; }
+
+  /* Never scroll sideways. */
+  html body .panel-note,
+  html body .switch-label { overflow-wrap: anywhere; }
+}
+
+/* Short phones: tighter chrome so the app keeps its room. */
+@media (max-width: 900px) and (max-height: 600px) {
+  :root { --m-head: 38px; --m-handle: 42px; }
+  html body .judge-title-ta { font-size: 1.125rem; }
+}
+
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) {
+  .m-sheet,
+  html body .phrases,
+  html body .panel,
+  html body .judge-foot,
+  html.m-open .m-sheet,
+  html.m-open[data-m-tab] body .phrases,
+  html.m-open[data-m-tab] body .panel,
+  html.m-open[data-m-tab] body .judge-foot { transition: none; }
+  .m-scrim { animation: none; }
+}

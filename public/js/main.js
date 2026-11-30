@@ -17,6 +17,7 @@ import { createThunai } from './thunai.js';
 import { wireDemoPanel } from './demo.js';
 import { createOrb } from './orb.js';
 import { initPresentation } from './presentation.js';
+import { shouldShowOnboarding, startOnboarding } from './onboarding.js';
 import { line } from './strings.js';
 import * as speech from './speech.js';
 
@@ -248,3 +249,36 @@ els.captionEn.textContent = greeting.en;
 // Expose for the browser console and for the demo script's manual checks.
 window.thunai = thunai;
 window.mock = mock;
+
+/* ------------------------------------------------------------------ *
+ * The onboarding journey
+ *
+ * Shown once, on a first visit. It asks him for nothing - no number, no
+ * account, no PIN - because Thunai needs nothing from him. It says what it
+ * is, promises that it will never tap for him, checks he can actually hear
+ * a Tamil voice, and gets out of the way.
+ * ------------------------------------------------------------------ */
+
+function runOnboarding() {
+  startOnboarding(document.body, {
+    onDone(result) {
+      // If the device had no Tamil voice and he said he could not hear, say
+      // so once in the app too, so the captions are not a silent surprise.
+      if (result && result.heard === false) thunai.notice('no_tamil_voice', 'warn');
+      els.mic.focus({ preventScroll: true });
+    },
+  });
+}
+
+if (shouldShowOnboarding()) runOnboarding();
+
+// Judges will want to see the opening again without clearing site data.
+const introButton = document.getElementById('b-intro');
+if (introButton) {
+  introButton.addEventListener('click', () => {
+    speech.earcon('tap');
+    thunai.reset();
+    mock.reset();
+    runOnboarding();
+  });
+}
