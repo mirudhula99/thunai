@@ -582,3 +582,117 @@ export function earcon(kind = 'tap') {
     osc.stop(start + 0.12);
   });
 }
+
+/* ------------------------------------------------------------------ *
+ * Live microphone level (for the orb and the 5-bar meter)
+ *
+ * Purely cosmetic and strictly optional: it NEVER throws and never blocks.
+ * With no mic, a denied permission or an insecure origin, startMetering()
+ * resolves false and levelRef.current stays 0, so the meter lies flat.
+ * It opens its own stream so it cannot disturb the recognisers above.
+ * Call it from a user gesture (first mic tap); never on load.
+ * ------------------------------------------------------------------ */
+
+export const levelRef = { current: 0 };
+
+let meterStream = null;
+let meterCtx = null;
+let meterSource = null;
+let meterRaf = 0;
+let meterStarting = null;
+
+export function isMetering() {
+  return meterRaf !== 0;
+}
+
+export function stopMetering() {
+  meterStarting = null; // invalidates any start still awaiting permission
+  if (meterRaf) {
+    try { cancelAnimationFrame(meterRaf); } catch { /* ignore */ }
+    meterRaf = 0;
+  }
+  if (meterSource) {
+    try { meterSource.disconnect(); } catch { /* ignore */ }
+    meterSource = null;
+  }
+  if (meterStream) {
+    for (const track of meterStream.getTracks()) {
+      try { track.stop(); } catch { /* ignore */ }
+    }
+    meterStream = null;
+  }
+  if (meterCtx) {
+    try { meterCtx.close(); } catch { /* ignore */ }
+    meterCtx = null;
+  }
+  levelRef.current = 0;
+}
+
+/** @returns {Promise<boolean>} true if metering is live; false on any failure */
+export async function startMetering() {
+  try {
+    if (isMetering()) return true;
+    if (meterStarting) return await meterStarting;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (
+      !window.isSecureContext ||
+      !Ctx ||
+      !navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia
+    ) {
+      return false;
+    }
+
+    const attempt = (async () => {
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch {
+        return false;
+      }
+      // stopMetering() ran while the permission prompt was open: release.
+      if (meterStarting !== attempt) {
+        for (const t of stream.getTracks()) { try { t.stop(); } catch { /* ignore */ } }
+        return false;
+      }
+      try {
+        meterStream = stream;
+        meterCtx = new Ctx();
+        if (meterCtx.state === 'suspended') meterCtx.resume().catch(() => {});
+        meterSource = meterCtx.createMediaStreamSource(stream);
+        const analyser = meterCtx.createAnalyser();
+        analyser.fftSize = 1024;
+        meterSource.connect(analyser);
+        const buffer = new Uint8Array(analyser.fftSize);
+
+        const tick = () => {
+          try {
+            analyser.getByteTimeDomainData(buffer);
+            let sum = 0;
+            for (let i = 0; i < buffer.length; i += 1) {
+              const v = (buffer[i] - 128) / 128;
+              sum += v * v;
+            }
+            // Speech RMS sits around 0.02-0.3; scale so normal talk reaches ~1.
+            const target = Math.min(1, Math.sqrt(sum / buffer.length) * 4);
+            const prev = levelRef.current;
+            levelRef.current = prev + (target - prev) * (target > prev ? 0.5 : 0.15);
+            if (levelRef.current < 0.01) levelRef.current = 0;
+          } catch { /* keep looping */ }
+          meterRaf = requestAnimationFrame(tick);
+        };
+        meterRaf = requestAnimationFrame(tick);
+        return true;
+      } catch {
+        stopMetering();
+        return false;
+      }
+    })();
+    meterStarting = attempt;
+    const ok = await attempt;
+    if (meterStarting === attempt) meterStarting = null;
+    return ok;
+  } catch {
+    return false;
+  }
+}

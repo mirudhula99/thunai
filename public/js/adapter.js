@@ -96,6 +96,18 @@ export function readNodes(viewportEl) {
 
   const viewportRect = viewportEl.getBoundingClientRect();
 
+  // Presentation mode scales the whole handset with CSS `zoom` so it fits the
+  // window. getBoundingClientRect() reports POST-zoom pixels, but the ring is
+  // positioned with left/top INSIDE that same zoomed element, so it would be
+  // scaled a second time and drift away from its target - further the smaller
+  // the window. Divide the measurements back into the element's own
+  // coordinate space. offsetWidth is the pre-zoom layout width, so their
+  // ratio is the effective zoom; it is exactly 1 when no zoom applies.
+  const zoom = viewportEl.offsetWidth > 0
+    ? viewportRect.width / viewportEl.offsetWidth
+    : 1;
+  const unzoom = (value) => (zoom > 0 ? value / zoom : value);
+
   // Only the active screen. On Android an obscured window is not in the
   // active tree, and a hidden <section> is the same idea.
   const screens = Array.from(viewportEl.querySelectorAll('[data-screen]'));
@@ -129,10 +141,10 @@ export function readNodes(viewportEl) {
       desc: sensitive ? '' : flatten(el.getAttribute('data-desc')),
       act,
       bounds: {
-        x: Math.round(rect.left - viewportRect.left),
-        y: Math.round(rect.top - viewportRect.top),
-        w: Math.round(rect.width),
-        h: Math.round(rect.height),
+        x: Math.round(unzoom(rect.left - viewportRect.left)),
+        y: Math.round(unzoom(rect.top - viewportRect.top)),
+        w: Math.round(unzoom(rect.width)),
+        h: Math.round(unzoom(rect.height)),
       },
       clickable: Boolean(act) || nativelyClickable,
       sensitive,

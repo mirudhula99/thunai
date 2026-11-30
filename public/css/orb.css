@@ -1,0 +1,116 @@
+/* orb.css - voice orb inside the 72px #mic button. Everything scoped to .orb. */
+.orb {
+  --orb-size: 56px;
+  --level: 0;
+  --orb-blue-light: #60a5fa;
+  --orb-blue: #1d4ed8;
+  --orb-blue-deep: #1e3a8a;
+  --orb-orange: #f97316;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--orb-size);
+  height: var(--orb-size);
+  margin: calc(var(--orb-size) / -2) 0 0 calc(var(--orb-size) / -2);
+  display: block;
+  pointer-events: none;
+  border-radius: 50%;
+}
+.orb > *,
+.orb-body > * {
+  display: block;
+  position: absolute;
+}
+
+.orb-halo {
+  inset: -4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(96, 165, 250, 0.45) 0%, rgba(29, 78, 216, 0) 70%);
+  opacity: 0.5;
+}
+.orb-body {
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(circle at 35% 30%, var(--orb-blue-light), var(--orb-blue) 55%, var(--orb-blue-deep));
+  box-shadow: 0 0 6px rgba(96, 165, 250, 0.5);
+  transform-origin: center;
+}
+.orb-swirl {
+  inset: -30%;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 60%, rgba(249, 115, 22, 0.35) 78%, transparent 92%);
+  opacity: 0.55;
+}
+.orb-core {
+  inset: 28%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, rgba(191, 219, 254, 0.85) 45%, rgba(96, 165, 250, 0) 100%);
+  opacity: 0.8;
+}
+
+/* 5-bar meter, low in the orb. JS scaleY's each bar; at level 0 they are a
+   2px line, so a silent or dead mic is visible at a glance. */
+.orb > .orb-bars {
+  left: 50%;
+  bottom: 9px;
+  width: 26px;
+  height: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.orb-bars > .orb-bar {
+  position: static;
+  display: block;
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: #fff;
+  opacity: 0.9;
+  transform-origin: bottom;
+  transform: scaleY(0.143);
+}
+
+/* idle: slow calm breathe */
+.orb-idle .orb-body { animation: orb-breathe 4.5s ease-in-out infinite; }
+.orb-idle .orb-halo { animation: orb-halo-breathe 4.5s ease-in-out infinite; }
+
+/* listening: swells with level, halo expands, glow follows level */
+.orb-listening .orb-body {
+  transform: scale(calc(0.9 + var(--level) * 0.18));
+  box-shadow: 0 0 calc(6px + var(--level) * 18px) calc(var(--level) * 4px) rgba(96, 165, 250, 0.7);
+}
+.orb-listening .orb-halo {
+  opacity: calc(0.45 + var(--level) * 0.5);
+  transform: scale(calc(1 + var(--level) * 0.35));
+}
+.orb-listening .orb-core { opacity: calc(0.7 + var(--level) * 0.3); }
+
+/* speaking: self-driven pulse, independent of --level */
+.orb-speaking .orb-body {
+  animation: orb-speak 0.9s ease-in-out infinite;
+  box-shadow: 0 0 12px 2px rgba(249, 115, 22, 0.55);
+}
+.orb-speaking .orb-halo {
+  background: radial-gradient(circle, rgba(249, 115, 22, 0.4) 0%, rgba(249, 115, 22, 0) 70%);
+  animation: orb-speak-halo 0.9s ease-in-out infinite;
+}
+
+/* thinking: slow swirl rotation */
+.orb-thinking .orb-swirl { animation: orb-spin 2.4s linear infinite; opacity: 0.9; }
+
+@keyframes orb-breathe { 0%, 100% { transform: scale(0.94); } 50% { transform: scale(1); } }
+@keyframes orb-halo-breathe { 0%, 100% { transform: scale(0.95); opacity: 0.35; } 50% { transform: scale(1.1); opacity: 0.6; } }
+@keyframes orb-speak { 0%, 100% { transform: scale(0.92); } 50% { transform: scale(1.08); } }
+@keyframes orb-speak-halo { 0%, 100% { transform: scale(1); opacity: 0.4; } 50% { transform: scale(1.3); opacity: 0.85; } }
+@keyframes orb-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .orb-idle .orb-body, .orb-idle .orb-halo,
+  .orb-speaking .orb-body, .orb-speaking .orb-halo,
+  .orb-thinking .orb-swirl { animation: none; }
+  .orb-idle .orb-body, .orb-speaking .orb-body, .orb-thinking .orb-body { transform: scale(0.97); }
+  .orb-speaking .orb-halo { opacity: 0.7; transform: scale(1.15); }
+}

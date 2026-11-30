@@ -15,6 +15,8 @@
 import { mountMockApp } from './mockapp.js';
 import { createThunai } from './thunai.js';
 import { wireDemoPanel } from './demo.js';
+import { createOrb } from './orb.js';
+import { initPresentation } from './presentation.js';
 import { line } from './strings.js';
 import * as speech from './speech.js';
 
@@ -77,14 +79,26 @@ thunai = createThunai({
  * The mic
  * ------------------------------------------------------------------ */
 
+// The orb lives inside the mic button: it breathes when idle, swells with his
+// actual voice while listening, and pulses in orange while Thunai speaks.
+const orb = createOrb(els.mic, { size: 52 });
+
 els.mic.addEventListener('click', () => {
+  // Metering needs a user gesture and its own microphone stream, so it starts
+  // on the first tap and never on load. If it is refused, levelRef stays at 0,
+  // the bars lie flat, and everything else carries on exactly as before - a
+  // denied microphone must cost him nothing but the level display.
+  if (!speech.isMetering()) speech.startMetering();
   thunai.micTap();
 });
 
-// Reflect speaking state on the button, so the two states are never confused.
+// Reflect speaking and listening on the button, so the two are never confused.
 setInterval(() => {
-  els.mic.classList.toggle('is-speaking', speech.isSpeaking());
-}, 150);
+  const speaking = speech.isSpeaking();
+  const listening = speech.isListening();
+  els.mic.classList.toggle('is-speaking', speaking);
+  orb.setState(speaking ? 'speaking' : listening ? 'listening' : 'idle');
+}, 120);
 
 /* ------------------------------------------------------------------ *
  * Sample phrases
@@ -214,6 +228,11 @@ window.addEventListener('resize', () => {
     if (thunai.state.phase === 'guiding') thunai.handleScreen(mock.current());
   }, 150);
 });
+
+// Presentation mode: on a laptop the handset is drawn inside a real device
+// frame scaled to fit the window, with a layout toggle and the team badge.
+// It is inert below 960px, so a real phone still gets the full-bleed app.
+initPresentation();
 
 thunai.refreshNodes();
 
