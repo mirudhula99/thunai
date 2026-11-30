@@ -240,11 +240,18 @@ thunai.refreshNodes();
 // A quiet opening caption, no audio. Audio before a user gesture is blocked
 // by every browser anyway, and starting a 70-year-old's phone with a voice
 // he did not ask for is the wrong first impression.
-els.caption.hidden = false;
-const greeting = line('greet');
-els.captionTa.textContent = greeting.ta;
-els.captionRom.textContent = greeting.rom;
-els.captionEn.textContent = greeting.en;
+//
+// Deferred on purpose: mounting the app fires its first screen change a
+// couple of frames later, and that clears the caption. Setting the greeting
+// synchronously here meant it was wiped before anyone saw it.
+function showGreeting() {
+  if (thunai.state.phase !== 'idle' || thunai.state.lastKeys) return;
+  const greeting = line('greet');
+  els.caption.hidden = false;
+  els.captionTa.textContent = greeting.ta;
+  els.captionRom.textContent = greeting.rom;
+  els.captionEn.textContent = greeting.en;
+}
 
 // Expose for the browser console and for the demo script's manual checks.
 window.thunai = thunai;
@@ -260,17 +267,23 @@ window.mock = mock;
  * ------------------------------------------------------------------ */
 
 function runOnboarding() {
-  startOnboarding(document.body, {
+  // Mounted INSIDE the phone, not over the page. The onboarding is part of
+  // the app, so it belongs in the same box the app lives in - and on a
+  // laptop that means the splash plays on the handset, which is also the
+  // only version of it a judge will believe.
+  startOnboarding(els.viewport, {
     onDone(result) {
       // If the device had no Tamil voice and he said he could not hear, say
       // so once in the app too, so the captions are not a silent surprise.
       if (result && result.heard === false) thunai.notice('no_tamil_voice', 'warn');
       els.mic.focus({ preventScroll: true });
+      showGreeting();
     },
   });
 }
 
 if (shouldShowOnboarding()) runOnboarding();
+else setTimeout(showGreeting, 150);
 
 // Judges will want to see the opening again without clearing site data.
 const introButton = document.getElementById('b-intro');

@@ -1,134 +1,214 @@
-/* mockapp.css - the mock utility app. Every rule is scoped under .mockapp so
-   nothing leaks into Thunai's overlay or the judge chrome. Deliberately busy,
-   small-type and cramped: this is the "before" picture. Palette is teal/slate;
-   no orange (#f97316) or Thunai blue (#1d4ed8) anywhere prominent. */
+/* mockapp.css - the mock utility app, styled as a state-utility portal ported to a
+   phone: maroon institutional header, boxy hard-cornered cards, ruled tables,
+   dense small type, gold/green accents used sparingly. Every rule is scoped under
+   .mockapp. No orange (#f97316) or Thunai blue (#1d4ed8) anywhere prominent. */
 
 .mockapp {
   position: absolute; inset: 0;
   display: flex; flex-direction: column;
-  background: #eef1f4; color: #1f2937;
-  font: 12px/1.3 Roboto, "Segoe UI", Arial, sans-serif;
+  background: #e8e5de; color: #222;
+  font: 12px/1.3 Tahoma, Verdana, "Segoe UI", Arial, sans-serif;
   overflow: hidden; box-sizing: border-box;
 }
 .mockapp *, .mockapp *::before, .mockapp *::after { box-sizing: border-box; }
 .mockapp button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
 
 .mockapp .ma-status {
-  flex: none; height: 22px; padding: 4px 14px 0;
+  flex: none; height: 32px; padding: 14px 22px 0;
   display: flex; justify-content: space-between;
-  background: #0e5a6b; color: #cfe8ee; font-size: 10px;
+  background: #4a1019; color: #e6cfd3; font-size: 10px;
 }
 
-/* screens scroll inside their own region; tab bar stays pinned below */
 .mockapp .ma-screens { flex: 1; min-height: 0; position: relative; }
 .mockapp .screen { position: absolute; inset: 0; overflow-y: auto; padding-bottom: 10px; }
 .mockapp .screen[hidden] { display: none; }
 
-/* app bar */
+/* app bar: maroon with a thin gold rule */
 .mockapp .ma-bar {
-  display: flex; align-items: center; gap: 8px;
-  padding: 8px 10px; background: #0e7490; color: #fff;
+  display: flex; align-items: center; gap: 7px;
+  padding: 7px 9px; background: #6b1d2a; color: #fff;
+  border-bottom: 3px solid #c9a227;
 }
-.mockapp .ma-bar-logo { font-size: 16px; }
+.mockapp .ma-bar-logo {
+  width: 26px; height: 26px; flex: none; display: flex; align-items: center; justify-content: center;
+  background: #fff; color: #6b1d2a; border: 2px solid #c9a227; font-size: 14px;
+}
 .mockapp .ma-bar-back { color: #fff; font-size: 18px; padding: 0 6px 0 0; line-height: 1; }
-.mockapp .ma-bar-title { flex: 1; font-size: 14px; font-weight: 600; }
-.mockapp .ma-bar-bell { position: relative; font-size: 14px; }
+.mockapp .ma-bar-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mockapp .ma-bar-title { font-size: 14px; font-weight: 700; letter-spacing: .2px; }
+.mockapp .ma-bar-sub { font-size: 8.5px; color: #ecd9dc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mockapp .ma-bar-lang { font-size: 9px; border: 1px solid #d9b3b9; padding: 1px 4px; color: #fff; }
+.mockapp .ma-bar-bell { position: relative; font-size: 14px; margin-right: 4px; }
 .mockapp .ma-bar-bell i {
-  position: absolute; top: -5px; right: -7px; background: #be123c; color: #fff;
+  position: absolute; top: -5px; right: -7px; background: #1e6b3a; color: #fff;
   font: normal 8px/12px Arial, sans-serif; min-width: 12px; text-align: center; border-radius: 6px;
 }
 
-.mockapp .ma-hello { padding: 6px 10px; background: #155e75; color: #e0f2f7; font-size: 11px; }
-.mockapp .ma-ticker {
-  padding: 3px 10px; background: #fef3c7; color: #78350f; font-size: 10px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+/* the long top nav row of the web portal, squeezed into a scroller */
+.mockapp .ma-nav {
+  display: flex; overflow-x: auto; white-space: nowrap; background: #3d3d3d; color: #ddd;
+  font-size: 9.5px; scrollbar-width: none;
 }
-.mockapp .ma-promo {
-  margin: 6px 8px; padding: 7px 9px; border-radius: 6px; font-size: 11px;
-  background: linear-gradient(90deg, #7e22ce, #c026d3); color: #fff;
-}
-.mockapp .ma-promo b { letter-spacing: .5px; }
-.mockapp .ma-ad {
-  margin: 6px 8px; padding: 6px 8px; font-size: 10px; border: 1px dashed #94a3b8;
-  background: #f8fafc; color: #475569; border-radius: 4px;
-}
-.mockapp .ma-ad-tag { background: #64748b; color: #fff; padding: 0 3px; border-radius: 2px; font-size: 9px; margin-right: 3px; }
+.mockapp .ma-nav::-webkit-scrollbar { display: none; }
+.mockapp .ma-nav span { padding: 5px 8px; border-right: 1px solid #555; }
+.mockapp .ma-nav span:first-child { background: #1e6b3a; color: #fff; }
 
-/* service tile grid: 3 columns of small tiles */
-.mockapp .ma-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 4px 8px; }
+.mockapp .ma-hello {
+  display: flex; justify-content: space-between; gap: 6px; padding: 5px 9px;
+  background: #f4efe0; color: #4a3b12; font-size: 10px; border-bottom: 1px solid #cfc49d;
+}
+
+/* the fraud alert */
+.mockapp .ma-fraud {
+  position: relative; margin: 6px 8px 0; padding: 6px 22px 6px 8px; font-size: 9.5px;
+  background: #fff4f4; border: 1px solid #a11d2e; border-left: 5px solid #a11d2e; color: #3a1015;
+}
+.mockapp .ma-fraud b { display: block; margin-bottom: 2px; color: #a11d2e; font-size: 9.5px; letter-spacing: .2px; }
+.mockapp .ma-fraud u { color: #6b1d2a; }
+.mockapp .ma-fraud-x { position: absolute; top: 3px; right: 6px; color: #888; font-size: 10px; }
+
+.mockapp .ma-ticker {
+  margin-top: 6px; padding: 3px 0; background: #fbf1c7; color: #5a4400; font-size: 10px;
+  border-top: 1px solid #d8c36a; border-bottom: 1px solid #d8c36a;
+  white-space: nowrap; overflow: hidden;
+}
+.mockapp .ma-ticker-in { display: inline-block; padding-left: 100%; animation: ma-scroll 38s linear infinite; }
+@keyframes ma-scroll { to { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .mockapp .ma-ticker-in { animation: none; padding-left: 8px; }
+}
+
+/* Quick Pay banner */
+.mockapp .ma-quick {
+  margin: 6px 8px; padding: 8px 10px; background: #1e6b3a; color: #fff;
+  border: 1px solid #124a26; box-shadow: inset 0 -3px 0 #c9a227;
+}
+.mockapp .ma-quick-t { display: block; font-size: 15px; font-weight: 700; letter-spacing: 1px; }
+.mockapp .ma-quick-s { display: block; font-size: 9.5px; color: #d6ecde; }
+
+.mockapp .ma-ad {
+  margin: 6px 8px; padding: 5px 8px; font-size: 9.5px; border: 1px solid #bdb59a;
+  background: #faf7ec; color: #4b4636;
+}
+.mockapp .ma-ad-tag { background: #6b1d2a; color: #fff; padding: 0 4px; font-size: 8.5px; margin-right: 3px; }
+
+/* service tiles: 3 columns, hard corners */
+.mockapp .ma-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 2px 8px; }
 .mockapp .ma-tile {
   display: flex; flex-direction: column; align-items: center; gap: 3px;
-  padding: 7px 2px; background: #fff; border: 1px solid #d5dbe1; border-radius: 6px; text-align: center;
+  padding: 6px 2px; background: #fff; border: 1px solid #b9b39f; border-radius: 2px; text-align: center;
 }
-.mockapp .ma-tile-off { color: #64748b; }
+.mockapp .ma-tile-off { color: #555; background: #f6f4ee; }
 .mockapp .ma-tile-ico {
-  width: 28px; height: 28px; border-radius: 50%; background: #f1f5f9;
+  width: 28px; height: 28px; border-radius: 2px; background: #eee9da; border: 1px solid #cdc6ad;
   display: flex; align-items: center; justify-content: center; font-size: 14px;
 }
-.mockapp .ma-tile-lbl { font-size: 10px; line-height: 1.15; }
+.mockapp .ma-tile-lbl { font-size: 9.5px; line-height: 1.15; }
 
-.mockapp .ma-h { margin: 8px 10px 3px; font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: #475569; }
-.mockapp .ma-list { list-style: none; margin: 0 8px; padding: 0; background: #fff; border: 1px solid #d5dbe1; border-radius: 6px; }
-.mockapp .ma-row { display: grid; grid-template-columns: 1fr auto 44px; gap: 6px; padding: 5px 8px; font-size: 10px; border-bottom: 1px solid #edf0f3; }
-.mockapp .ma-row:last-child { border-bottom: 0; }
-.mockapp .ma-row-val { font-weight: 600; }
-.mockapp .ma-row-when { color: #94a3b8; text-align: right; }
-.mockapp .ma-foot { padding: 8px; text-align: center; font-size: 9px; color: #94a3b8; }
+.mockapp .ma-kind {
+  margin: 8px 8px 0; padding: 3px 6px; background: #6b1d2a; color: #fff; font-size: 10px;
+  font-weight: 700; letter-spacing: .4px; text-align: center;
+}
+.mockapp .ma-h {
+  margin: 8px 8px 0; padding: 3px 8px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px;
+  color: #fff; background: #5b5b52;
+}
+
+/* transactions table */
+.mockapp .ma-tbl {
+  width: calc(100% - 16px); margin: 0 8px; border-collapse: collapse; background: #fff; font-size: 9.5px;
+}
+.mockapp .ma-tbl th { background: #ddd8c6; text-align: left; font-weight: 700; padding: 3px 5px; border: 1px solid #b9b39f; }
+.mockapp .ma-tbl td { padding: 3px 5px; border: 1px solid #cfcab8; }
+.mockapp .ma-row-val { font-weight: 700; text-align: right; white-space: nowrap; }
+.mockapp .ma-row-what { font-size: 9px; color: #555; }
+.mockapp .ma-tbl th:last-child { text-align: right; }
+
+.mockapp .ma-counters {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 8px 8px 0;
+  background: #b9b39f; border: 1px solid #b9b39f; font-size: 9px;
+}
+.mockapp .ma-counters span { background: #f4f1e6; padding: 3px 5px; }
+.mockapp .ma-useful {
+  display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 6px 8px 0; padding: 5px 8px; font-size: 9.5px;
+  background: #fff; border: 1px solid #b9b39f; color: #6b1d2a;
+}
+.mockapp .ma-useful b { flex-basis: 100%; color: #222; }
+.mockapp .ma-useful span { text-decoration: underline; }
+.mockapp .ma-foot { padding: 8px 10px; text-align: center; font-size: 9px; line-height: 1.5; color: #5a5a50; }
+.mockapp .ma-proto { display: block; margin-top: 3px; font-size: 8px; color: #8a8a7c; font-style: italic; }
 
 /* bill */
-.mockapp .ma-card { margin: 8px; padding: 6px 10px; background: #fff; border: 1px solid #d5dbe1; border-radius: 6px; }
-.mockapp .ma-kv { display: flex; justify-content: space-between; padding: 4px 0; font-size: 11px; border-bottom: 1px solid #f0f2f4; }
-.mockapp .ma-kv span { color: #64748b; }
-.mockapp .ma-amount-row { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0 4px; font-size: 11px; color: #64748b; }
-.mockapp .ma-amount { font-size: 17px; font-weight: 700; color: #0f172a; }
-.mockapp .ma-fine { margin: 4px 10px; font-size: 9px; color: #6b7280; }
-.mockapp .ma-link { display: block; margin: 8px 10px; font-size: 10px; color: #0369a1; text-decoration: underline; }
+.mockapp .ma-card { margin: 8px; background: #fff; border: 1px solid #b9b39f; }
+.mockapp .ma-card-h { padding: 3px 8px; background: #ddd8c6; font-weight: 700; font-size: 10.5px; border-bottom: 1px solid #b9b39f; }
+.mockapp .ma-kv { display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px; font-size: 10.5px; border-bottom: 1px solid #e3dfd0; }
+.mockapp .ma-kv span { color: #6a6656; }
+.mockapp .ma-kv b { text-align: right; }
+.mockapp .ma-brk { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+.mockapp .ma-brk td { padding: 4px 8px; border-bottom: 1px solid #e3dfd0; }
+.mockapp .ma-brk td:last-child { text-align: right; }
+.mockapp .ma-brk-t td { font-weight: 700; background: #f4f1e6; border-top: 1px solid #b9b39f; }
+.mockapp .ma-amount-row { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 8px 6px; font-size: 11px; color: #6a6656; }
+.mockapp .ma-amount { font-size: 22px; font-weight: 700; color: #6b1d2a; }
+.mockapp .ma-fine { margin: 4px 10px; font-size: 9px; color: #666; }
+.mockapp .ma-note { margin: 6px 8px 0; padding: 5px 8px; background: #f4efe0; border: 1px solid #cfc49d; color: #4a3b12; font-size: 10px; }
+.mockapp .ma-links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 10px; }
+.mockapp .ma-link { font-size: 10px; color: #6b1d2a; text-decoration: underline; }
 
 .mockapp .ma-primary, .mockapp .ma-secondary {
-  display: block; width: calc(100% - 20px); margin: 8px 10px 0; padding: 9px; border-radius: 5px; font-size: 13px; font-weight: 600;
+  display: block; width: calc(100% - 20px); margin: 8px 10px 0; padding: 9px; border-radius: 2px; font-size: 13px; font-weight: 700;
 }
-.mockapp .ma-primary { background: #0e7490; color: #fff; }
-.mockapp .ma-secondary { background: #e2e8f0; color: #334155; }
+.mockapp .ma-primary { background: #1e6b3a; color: #fff; border: 1px solid #124a26; box-shadow: inset 0 -3px 0 #124a26; }
+.mockapp .ma-secondary { background: #e3dfd0; color: #3d3a2e; border: 1px solid #b9b39f; }
 
 /* payment methods */
 .mockapp .ma-methods { list-style: none; margin: 6px 8px; padding: 0; }
 .mockapp .ma-method {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%;
-  margin-bottom: 5px; padding: 8px 10px; background: #fff; border: 1px solid #d5dbe1; border-radius: 6px; font-size: 12px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left;
+  margin-bottom: 4px; padding: 7px 10px; background: #fff; border: 1px solid #b9b39f; border-left: 4px solid #6b1d2a;
+  border-radius: 2px; font-size: 12px; font-weight: 700;
 }
-.mockapp .ma-method small { font-size: 9px; color: #64748b; }
+.mockapp .ma-method small { font-size: 9px; color: #6a6656; font-weight: 400; }
+.mockapp .ma-method-off { background: #f6f4ee; border-left-color: #b9b39f; color: #555; }
 
-/* PIN pad */
-.mockapp .ma-pin-info { padding: 10px; text-align: center; font-size: 11px; color: #475569; }
-.mockapp .ma-dots { display: flex; justify-content: center; gap: 12px; padding: 8px 0 14px; }
-.mockapp .ma-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #64748b; }
-.mockapp .ma-dot.on { background: #334155; }
-.mockapp .ma-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; margin: 0 24px; background: #cbd5e1; border: 1px solid #cbd5e1; }
-.mockapp .ma-key { padding: 14px 0; background: #fff; font-size: 18px; }
-.mockapp .ma-key:active { background: #e2e8f0; }
+/* UPI PIN entry: bank-style */
+.mockapp .ma-bankstrip { padding: 5px 9px; background: #efe9d3; border-bottom: 1px solid #c9bd8a; font-size: 9.5px; font-weight: 700; color: #4a3b12; letter-spacing: .3px; }
+.mockapp .ma-pin-info { padding: 10px; text-align: center; font-size: 11px; color: #4b4636; }
+.mockapp .ma-dots { display: flex; justify-content: center; gap: 12px; padding: 6px 0 12px; }
+.mockapp .ma-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #6a6656; }
+.mockapp .ma-dot.on { background: #3d3a2e; }
+.mockapp .ma-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; margin: 0 24px; background: #b9b39f; border: 1px solid #b9b39f; }
+.mockapp .ma-key { padding: 13px 0; background: #fff; font-size: 18px; }
+.mockapp .ma-key:active { background: #e3dfd0; }
+.mockapp .ma-warn { margin: 10px 24px 0; padding: 5px 8px; font-size: 9.5px; color: #7a1a26; background: #fff4f4; border: 1px solid #e3b5ba; text-align: center; }
 
-/* success and stub */
-.mockapp .ma-success, .mockapp .ma-soon { padding: 28px 16px 12px; text-align: center; }
+/* e-receipt and stub */
+.mockapp .ma-success, .mockapp .ma-soon { padding: 14px 10px 6px; text-align: center; }
 .mockapp .ma-tick {
-  width: 52px; height: 52px; margin: 0 auto 8px; border-radius: 50%;
-  background: #15803d; color: #fff; font-size: 28px; line-height: 52px;
+  width: 44px; height: 44px; margin: 0 auto 4px; border-radius: 50%;
+  background: #1e6b3a; color: #fff; font-size: 24px; line-height: 44px;
 }
-.mockapp .ma-success h2, .mockapp .ma-soon h2 { margin: 6px 0 2px; font-size: 15px; }
-.mockapp .ma-success p, .mockapp .ma-soon p { margin: 0; color: #64748b; font-size: 11px; }
+.mockapp .ma-success h2, .mockapp .ma-soon h2 { margin: 4px 0 2px; font-size: 15px; }
+.mockapp .ma-success p, .mockapp .ma-soon p { margin: 0; color: #6a6656; font-size: 11px; }
+.mockapp .ma-success p.ma-rc-amt { color: #6b1d2a; font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+.mockapp .ma-rc { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #b9b39f; font-size: 10.5px; text-align: left; }
+.mockapp .ma-rc td { padding: 4px 8px; border-bottom: 1px solid #e3dfd0; }
+.mockapp .ma-rc td:first-child { width: 42%; background: #f4f1e6; color: #6a6656; }
+.mockapp .ma-rc td:last-child { font-weight: 700; word-break: break-all; }
+.mockapp .ma-success .ma-links { justify-content: center; }
 .mockapp .ma-soon-ico { font-size: 34px; }
+.mockapp .ma-soon { padding-top: 28px; }
 
 /* bottom tab bar (hidden on the PIN pad, as real payment screens do) */
-.mockapp .ma-tabs { flex: none; display: flex; background: #fff; border-top: 1px solid #d5dbe1; }
+.mockapp .ma-tabs { flex: none; display: flex; background: #fff; border-top: 2px solid #6b1d2a; }
 .mockapp[data-current="pin"] .ma-tabs { display: none; }
-.mockapp .ma-tab { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 4px 0 5px; font-size: 14px; color: #64748b; }
+.mockapp .ma-tab { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 4px 0 5px; font-size: 14px; color: #6a6656; }
 .mockapp .ma-tab small { font-size: 8px; }
-.mockapp .ma-tab.on { color: #0e7490; }
+.mockapp .ma-tab.on { color: #6b1d2a; background: #f4efe0; }
 
-/* state-driven extras: PIN error line, paid state, balance view, history ref */
-.mockapp .ma-pin-msg { min-height: 16px; margin: -6px 24px 8px; text-align: center; font-size: 11px; color: #be123c; }
+/* state-driven extras */
+.mockapp .ma-pin-msg { min-height: 16px; margin: -4px 24px 8px; text-align: center; font-size: 11px; color: #a11d2e; }
 .mockapp .ma-pin-msg[hidden] { display: block; visibility: hidden; }
 .mockapp.ma-locked .ma-key { opacity: .45; }
-.mockapp .ma-nodues { margin: 8px 10px; padding: 9px; border-radius: 5px; background: #dcfce7; color: #166534; font-size: 11px; }
+.mockapp .ma-nodues { margin: 8px 10px; padding: 9px; background: #e3f1e8; border: 1px solid #9cc7ab; color: #1c5a32; font-size: 11px; }
 .mockapp .ma-amount-lg { display: block; margin: 10px 0 4px; font-size: 26px; }
-.mockapp .ma-row-what small { display: block; font-size: 8px; color: #94a3b8; }
-.mockapp .ma-success p + p { margin-top: 2px; }

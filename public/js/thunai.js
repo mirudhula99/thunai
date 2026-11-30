@@ -516,13 +516,33 @@ export function createThunai({ viewportEl, els, mock, onNodes }) {
    * ever gets is text on a screen. Reading it from the nodes keeps the
    * prototype honest about what the real thing can actually know.
    */
-  function readAmountFromNodes() {
-    const node = state.nodes.find(
-      (n) => /amount/i.test(n.desc) || /₹|rs\.?\s*\d/i.test(n.text),
-    );
-    if (!node) return '';
+  /**
+   * The amount he is about to pay.
+   *
+   * A real bill screen is itemised - arrears, current charges, taxes, total -
+   * so "the first rupee figure on screen" is the WRONG answer and was being
+   * read aloud as 96 when the bill was 842. Getting this wrong means telling
+   * a man he is paying one amount while he pays another, so it is worth
+   * being careful about:
+   *   1. the node the app explicitly labels as the amount due, if there is one
+   *   2. otherwise the largest rupee figure on the screen, which on any
+   *      itemised bill is the total
+   */
+  function amountOf(node) {
     const match = (node.text || '').match(/(\d[\d,]*)/);
-    return match ? match[1].replace(/,/g, '') : '';
+    return match ? Number(match[1].replace(/,/g, '')) : NaN;
+  }
+
+  function readAmountFromNodes() {
+    const labelled = state.nodes.find((n) => /amount due|total payable|total/i.test(n.desc));
+    if (labelled && Number.isFinite(amountOf(labelled))) return String(amountOf(labelled));
+
+    const figures = state.nodes
+      .filter((n) => /₹|rs\.?\s*\d/i.test(n.text))
+      .map(amountOf)
+      .filter(Number.isFinite);
+    if (!figures.length) return '';
+    return String(Math.max.apply(null, figures));
   }
 
   function readNameFromNodes() {
