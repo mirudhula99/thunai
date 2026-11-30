@@ -10,3 +10,4 @@ docs/*.pdf
 !README.md
 .DS_Store
 Thumbs.db
+docs/*.pptx
