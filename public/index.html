@@ -179,10 +179,12 @@
     the apps already on the phone. <strong>This prototype is a web simulation of that</strong>:
     the phone frame above holds a mock utility app, with Thunai layered on top. It is not
     running against a real bank or billing app. In the real world
-    <strong>UPI apps deliberately hide payment and PIN screens from accessibility
-    services</strong> (<code>FLAG_SECURE</code>), so on a real phone Thunai would guide the
-    user up to the payment hand-off and then go quiet &mdash; which is the same thing it does
-    on the PIN screen here, and the right behaviour either way.
+    <strong>payment apps deliberately hide their payment and PIN screens from accessibility
+    services</strong>: a view marked <code>accessibilityDataSensitive</code> is withheld from
+    any service not declared <code>isAccessibilityTool</code>, and calling
+    <code>setFilterTouchesWhenObscured(true)</code> marks one implicitly. So on a real phone
+    Thunai would guide the user up to the payment hand-off and then go quiet &mdash; which is
+    exactly what it does on the PIN screen here, and the right behaviour either way.
   </p>
 </footer>
 

@@ -130,7 +130,9 @@ export function createThunai({ viewportEl, els, mock, onNodes }) {
     speakToken: 0, // invalidates an in-flight speak() after a cancel
   };
 
-  const settings = { noise: false, offline: false, unknownCaller: false };
+  // llm is set from main.js once /api/capabilities answers. It only ever
+  // enables the assist on an unknown screen; the scripted path ignores it.
+  const settings = { noise: false, offline: false, unknownCaller: false, llm: false };
   let silenceTimers = [];
 
   /* ---------------- ring ---------------- */
@@ -169,6 +171,17 @@ export function createThunai({ viewportEl, els, mock, onNodes }) {
   }
 
   /**
+   * Put a line on screen WITHOUT speaking it.
+   *
+   * For status he should be able to see but that must not interrupt him -
+   * "I'm listening" while he is mid-sentence, or "take your time" while he is
+   * entering a PIN, where Thunai has undertaken to stay quiet.
+   */
+  function showKey(key, vars) {
+    showCaption(line(key, vars));
+  }
+
+  /**
    * Say one line: caption first, then audio.
    *
    * The caption goes up BEFORE the audio starts and stays until the screen
@@ -183,6 +196,22 @@ export function createThunai({ viewportEl, els, mock, onNodes }) {
     const token = ++state.speakToken;
     await speech.speak(parts.ta);
     return token === state.speakToken; // false if something cancelled us
+  }
+
+  /**
+   * Say a line that did not come from strings.js (the LLM assist path).
+   *
+   * Kept separate from say() on purpose: everything the product says in the
+   * scripted flow is a reviewed Tamil string in one file, and this is the one
+   * door for text that has not been through that review.
+   */
+  async function sayRaw(parts) {
+    state.lastKeys = null;
+    state.lastVars = null;
+    showCaption(parts);
+    const token = ++state.speakToken;
+    await speech.speak(parts.ta);
+    return token === state.speakToken;
   }
 
   async function sayMany(keys, vars) {
@@ -229,7 +258,13 @@ export function createThunai({ viewportEl, els, mock, onNodes }) {
     silenceTimers = SILENCE_STEPS.map((step) =>
       setTimeout(async () => {
         if (state.phase !== 'guiding') return;
+        // Keep "tap when idle repeats the last line" pointing at the
+        // INSTRUCTION. A nag is not the thing he asked to hear again.
+        const keys = state.lastKeys;
+        const vars = state.lastVars;
         await say(step.key);
+        state.lastKeys = keys;
+        state.lastVars = vars;
         if (step.pictures) showPictures();
       }, step.after),
     );
@@ -340,7 +375,11 @@ export function createThunai({ viewportEl, els, mock, onNodes }) {
       state.phase = 'quiet';
       clearRing();
       els.notWatching.hidden = false;
-      await say('pin_privacy');
+      const alive = await say('pin_privacy');
+      // Caption only from here. He should not be left staring at a silent
+      // screen, but Thunai has just said it is not watching - so it shows
+      // that it is waiting and says nothing more until the screen changes.
+      if (alive) showKey('pin_waiting');
       return;
     }
     els.notWatching.hidden = true;
@@ -359,9 +398,11 @@ export function createThunai({ viewportEl, els, mock, onNodes }) {
     const plan = PLANS[state.intent];
     const step = plan && plan[screenId];
     if (!step) {
-      // He is somewhere the plan does not cover. Say nothing misleading;
-      // just drop the ring and wait for him.
+      // He is somewhere the fixed plan does not cover. With a key set, ask
+      // the model what to ring. Without one - or if it is slow, unsure or
+      // wrong-shaped - drop the ring and wait, which is what it did before.
       clearRing();
+      await tryAssist(screenId);
       return;
     }
 
@@ -373,13 +414,16 @@ export function createThunai({ viewportEl, els, mock, onNodes }) {
         ringNode(target);
         // Position is the second way to refer to a target, after the ring
         // itself. Never an English label.
+        // "In the middle" is the least useful thing you can tell someone
+        // hunting for a button, so when position adds nothing, fall back to
+        // the one landmark he can always see: the ring itself.
         const posKey = positionKey(target, viewportEl);
-        const amount = readAmountFromNodes();
-        const alive = await sayMany(step.say, {
-          amount,
+        const vars = {
+          amount: readAmountFromNodes(),
           name: readNameFromNodes(),
-          position: line(posKey).ta,
-        });
+          position: line(posKey === 'pos_middle' ? 'ring_here' : posKey).ta,
+        };
+        const alive = await sayMany(resolveKeys(step.say, vars), vars);
         if (!alive) return;
       } else {
         clearRing();
@@ -401,6 +445,70 @@ export function createThunai({ viewportEl, els, mock, onNodes }) {
   }
 
   /**
+   * Optional LLM assist for a screen the fixed planner does not know.
+   *
+   * This never runs on the scripted demo path, and it cannot act: the reply
+   * is a node index to RING and a line to SAY. Anything unexpected - no key,
+   * a timeout, an out-of-range index, a non-clickable target - leaves the
+   * ring down and Thunai quiet, exactly as before.
+   */
+  async function tryAssist(screenId) {
+    if (!settings.llm || settings.offline || !state.intent) return;
+    try {
+      const nodes = state.nodes
+        .filter((n) => !n.sensitive)
+        .map((n) => ({ i: n.i, text: n.text, desc: n.desc, clickable: n.clickable }));
+      if (!nodes.length) return;
+
+      const res = await fetch('/api/plan', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ goal: state.intent, screen: screenId, nodes }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.ok || !Number.isInteger(data.node) || data.node < 0) return;
+
+      // The screen may have moved on while we waited.
+      if (state.screen !== screenId) return;
+
+      const target = state.nodes.find((n) => n.i === data.node);
+      if (!target || target.sensitive || !target.clickable) return;
+      if (!data.ta) return;
+
+      ringNode(target);
+      const alive = await sayRaw({ ta: data.ta, rom: data.rom || '', en: '' });
+      if (!alive) return;
+      state.phase = 'guiding';
+      armSilence();
+    } catch {
+      // Network, parse, anything: silence is the safe outcome here.
+    }
+  }
+
+  /**
+   * Swap a line for one that fits the facts we could actually read.
+   *
+   * The node list is the only thing we know, and a real screen may not give
+   * up a name or an amount. Rather than interpolate a hole into the sentence,
+   * pick a line that does not need the missing part - or drop it entirely.
+   */
+  function resolveKeys(keys, vars) {
+    const out = [];
+    for (const key of keys) {
+      if (key === 'step_bill_amount_check') {
+        // No amount: the whole line is about the amount, so skip it and let
+        // the next line (the ring instruction) carry the step.
+        if (!vars.amount) continue;
+        out.push(vars.name ? key : 'step_bill_amount_check_noname');
+        continue;
+      }
+      out.push(key);
+    }
+    return out.length ? out : keys.filter((k) => k !== 'step_bill_amount_check');
+  }
+
+  /**
    * Read the amount off the NODE LIST, not out of the app's state.
    *
    * This looks like a detour - mockapp.js exports getAccount() and it would
@@ -418,7 +526,12 @@ export function createThunai({ viewportEl, els, mock, onNodes }) {
   }
 
   function readNameFromNodes() {
-    const node = state.nodes.find((n) => /consumer name|name/i.test(n.desc));
+    // Exact description first, then a looser match. If neither hits we must
+    // return '' and the caller picks a line that does not mention a name -
+    // "In the name of , 842 rupees" is worse than saying nothing about it.
+    const node =
+      state.nodes.find((n) => /consumer name/i.test(n.desc)) ||
+      state.nodes.find((n) => /\bname\b/i.test(n.desc));
     return node ? node.text : '';
   }
 
@@ -473,7 +586,12 @@ export function createThunai({ viewportEl, els, mock, onNodes }) {
     if (settings.noise) text = garble(text);
 
     // Mid-confirmation: we want yes or no, not a new intent.
-    if (state.phase === 'confirming' && state.pendingIntent) {
+    //
+    // Gate this on pendingIntent, NOT on phase. listen() legitimately moves
+    // the phase to 'listening', and on a device with no microphone it moves
+    // it to 'idle' - so a phase check silently drops his answer on exactly
+    // the machines most likely to be used to demo this.
+    if (state.pendingIntent) {
       const answer = yesNo(text);
       if (answer === 'yes') {
         const intent = state.pendingIntent;
@@ -542,13 +660,38 @@ export function createThunai({ viewportEl, els, mock, onNodes }) {
 
     state.phase = 'listening';
     els.mic.classList.add('is-listening');
+    // Caption only. Saying "I'm listening" out loud would talk over the first
+    // words of a man who has just been invited to speak.
+    //
+    // But NOT while a question is on screen. If we have just asked "shall we
+    // pay the electricity bill?", replacing it with "tell me, I'm listening"
+    // takes the question away from a man who reads slowly and is still
+    // working out his answer. The pulsing mic already shows we are listening.
+    if (!state.pendingIntent) showKey('listening');
+
+    // What the engine has given us so far. onEnd is the only place we act:
+    // interim results change under us, and acting on one would mean acting
+    // on half a sentence from a man who pauses mid-sentence.
+    let heard = '';
 
     const started = speech.startListening({
-      onResult: () => {},
+      onResult: (transcript) => {
+        heard = transcript || '';
+      },
       onEnd: async () => {
         els.mic.classList.remove('is-listening');
+        // A cancel or a new task already moved us on; that result is stale.
         if (state.phase !== 'listening') return;
         state.phase = 'idle';
+
+        const text = heard.trim();
+        if (!text) {
+          // The engine heard nothing at all. Say so and stay put, rather
+          // than silently looking broken.
+          await say('heard_nothing');
+          return;
+        }
+        await handleTranscript(text);
       },
       onError: () => {
         els.mic.classList.remove('is-listening');
@@ -586,7 +729,8 @@ export function createThunai({ viewportEl, els, mock, onNodes }) {
     if (state.phase === 'listening') {
       speech.stopListening();
       els.mic.classList.remove('is-listening');
-      await cancelAndReask();
+      // Name what just happened: he pressed it to stop, not to cancel a task.
+      await cancelAndReask('stopped_listening');
       return;
     }
 
@@ -596,7 +740,15 @@ export function createThunai({ viewportEl, els, mock, onNodes }) {
     }
 
     if (state.lastKeys) {
-      await sayMany(state.lastKeys, state.lastVars || {});
+      // Say that it is a repeat, so hearing the same sentence twice reads as
+      // an answer to his tap rather than the app being stuck.
+      const keys = state.lastKeys;
+      const vars = state.lastVars || {};
+      const alive = await say('repeat_last');
+      if (!alive) return;
+      state.lastKeys = keys;
+      state.lastVars = vars;
+      await sayMany(keys, vars);
       return;
     }
 
@@ -604,7 +756,7 @@ export function createThunai({ viewportEl, els, mock, onNodes }) {
     listen();
   }
 
-  async function cancelAndReask() {
+  async function cancelAndReask(key) {
     state.speakToken += 1;
     speech.stopSpeaking();
     clearSilence();
@@ -613,7 +765,7 @@ export function createThunai({ viewportEl, els, mock, onNodes }) {
     state.intent = null;
     state.pendingIntent = null;
     state.phase = 'idle';
-    await say('cancelled');
+    await say(key || 'cancelled');
     listen();
   }
 
@@ -649,7 +801,6 @@ export function createThunai({ viewportEl, els, mock, onNodes }) {
       speech.stopListening();
       clearSilence();
       clearRing();
-      hideCaption();
       hidePictures();
       hideScamWarning();
       els.notWatching.hidden = true;
@@ -667,6 +818,9 @@ export function createThunai({ viewportEl, els, mock, onNodes }) {
         expectedAct: null,
         scamShown: false,
       });
+      // Leave a visible resting state rather than a blank screen: after a
+      // reset he should be able to see that it is waiting for him.
+      showKey('ready');
     },
 
     /** Demo panel triggers. */

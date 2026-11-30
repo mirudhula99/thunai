@@ -14,11 +14,14 @@ const VARIANTS = {
     'karandu', 'karant', 'karandhu', 'current', 'current bill', 'EB', 'ee bee', 'light bill',
     'lightu', 'minsaaram', 'minsaram', 'power bill', 'bill kattanum', 'eb bill',
     ['bill', 0.85], ['bil', 0.85],
-    'கரண்ட்', 'கரன்ட்', 'கரண்டு', 'மின்சாரம்', 'விளக்கு', 'ஈபி', 'இபி', ['பில்', 0.85],
+    // 'விளக்கு' (lamp) is weak on its own: it collapses close to "irukku",
+    // the commonest verb in the language, and was pulling balance -> electricity.
+    'கரண்ட்', 'கரன்ட்', 'கரண்டு', 'மின்சாரம்', ['விளக்கு', 0.85], 'ஈபி', 'இபி', ['பில்', 0.85],
   ],
   gas: [
     'gas', 'gaas', 'silinder', 'cylinder', 'sylinder', 'silendar', 'cilinder', 'gas booking',
-    ['booking', 0.8],
+    // No bare 'booking': on its own it collided with 'balans' and sent
+    // "book pannanum" to the balance screen. 'gas booking' still matches.
     'சிலிண்டர்', 'சிலிண்டரு', 'காஸ்', 'கேஸ்',
   ],
   recharge: [
@@ -32,7 +35,9 @@ const VARIANTS = {
     'பேலன்ஸ்', 'பாக்கி', 'மீதி', ['அக்கவுண்ட்', 0.85],
   ],
   family: [
-    'peran', 'ponnu', 'magan', 'magal', 'pillai', 'pillaingha', 'call pannu', 'phone pannu',
+    // 'pillai' is weak evidence on purpose: after the phonetic collapse it
+    // sits one edit from 'bil', so a clear "bill" must not become "call my son".
+    'peran', 'ponnu', 'magan', 'magal', ['pillai', 0.8], 'pillaingha', 'call pannu', 'phone pannu',
     'payyan', 'kudumbam', 'family', 'pethi',
     'பேரன்', 'பொண்ணு', 'மகன்', 'மகள்', 'பையன்', 'பிள்ளை', 'குடும்பம்', 'பேத்தி',
   ],
@@ -107,6 +112,27 @@ function phoneticKey(s) {
 const TA_SUFFIX = ['ுக்கு', 'க்கு', 'ிலே', 'ில்', 'ில', 'ோட', 'ைய', 'ை', 'ல', 'ும்'];
 const RO_SUFFIX = ['ukku', 'kku', 'ila', 'ile', 'oda', 'ode', 'ku', 'la', 'le', 'ai'];
 
+// ------------------------------------------------------------ function words
+// Words that appear in almost every request and carry no intent at all. They
+// were the single biggest source of CONFIDENT WRONG answers: "pannanum" ("need
+// to do") lands one edit from "balans", so "book pannanum" and "recharge
+// pannanum" both scored balance at 0.67 and started the wrong task.
+//
+// Dropping them costs nothing - no intent is identified by them - and it is
+// safer than raising the floor, which would only trade wrong answers for
+// UNSURE on the clear utterances too.
+const STOPWORDS = [
+  'pannanum', 'pannanom', 'panna', 'pannu', 'pannunga', 'panren',
+  'venum', 'vendum', 'veenum', 'vanum',
+  'pesanum', 'pesa', 'pesunga',
+  'book', 'booking',
+  'podanum', 'podu', 'podunga',
+  'sollunga', 'sollu', 'kudunga', 'kudu',
+  'naan', 'enakku', 'konjam', 'kastam',
+  'பண்ணணும்', 'பண்ணு', 'பண்ணுங்க', 'வேணும்', 'வேண்டும்',
+  'பேசணும்', 'போடுங்க', 'சொல்லுங்க', 'நான்', 'எனக்கு', 'கொஞ்சம்',
+];
+
 function tokenise(text) {
   const clean = String(text || '').normalize('NFC').toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -123,11 +149,46 @@ function stripSuffix(tok) {
   return tok;
 }
 
-// Token keys for two readings of the transcript: as heard, and with suffixes stripped.
+// Built once, in the same phonetic space the transcript is reduced to, so a
+// spelling variant of a function word is dropped just as reliably.
+//
+// Both readings of each stopword go in. The transcript is scored as heard AND
+// with suffixes stripped, and the stripped form has a different key - without
+// it here, "பண்ணணும்" survives as "panana" and goes on matching "balans".
+const STOP_KEYS = new Set();
+for (const word of STOPWORDS) {
+  STOP_KEYS.add(phoneticKey(tamilToRoman(word)));
+  STOP_KEYS.add(phoneticKey(tamilToRoman(stripSuffix(word))));
+}
+
+/**
+ * Is this token a function word, allowing for it being misheard?
+ *
+ * Exact matching is not enough: a corrupted "pannanum" ("pannanui") escapes
+ * the set and still scores 0.71 against "balance". The transcript is matched
+ * fuzzily everywhere else, so the filter has to be fuzzy too, on the same
+ * length-scaled edit budget.
+ */
+function isStopword(key) {
+  if (STOP_KEYS.has(key)) return true;
+  if (key.length < 5) return false; // too short to corrupt safely
+  const limit = allowedEdits(key.length);
+  if (limit < 1) return false;
+  for (const stop of STOP_KEYS) {
+    if (Math.abs(stop.length - key.length) > limit) continue;
+    if (editDistance(key, stop) <= limit) return true;
+  }
+  return false;
+}
+
+// Token keys for two readings of the transcript: as heard, and with suffixes
+// stripped. Function words are removed from both; if that empties the
+// sequence he said nothing but filler, and UNSURE is the correct answer.
 function keySequences(text) {
   const toks = tokenise(text);
-  const asHeard = toks.map((t) => phoneticKey(tamilToRoman(t)));
-  const stripped = toks.map((t) => phoneticKey(tamilToRoman(stripSuffix(t))));
+  const drop = (keys) => keys.filter((k) => k && !isStopword(k));
+  const asHeard = drop(toks.map((t) => phoneticKey(tamilToRoman(t))));
+  const stripped = drop(toks.map((t) => phoneticKey(tamilToRoman(stripSuffix(t)))));
   return [asHeard, stripped];
 }
 
@@ -173,6 +234,10 @@ for (const intent of INTENTS) {
 // 6-letter word, but not the accidental near-collisions of unrelated sentences.
 const FLOOR = 0.66;
 
+// Minimum gap between the best intent and the next best. Below this the
+// transcript does not distinguish them and we ask again instead of guessing.
+const MARGIN = 0.1;
+
 // Best score for one variant against a key sequence, trying windows of 1..size tokens
 // joined without spaces (so "ee bee" matches the single token "eb" and vice versa).
 function scoreVariant(entry, seq) {
@@ -208,15 +273,31 @@ export function classify(transcript) {
 
   // Corroboration: several different variants hitting the same intent ("karandu bil")
   // nudges it up, which also breaks ties between intents sharing a weak word.
-  let top = null;
+  const ranked = [];
   for (const intent of INTENTS) {
     const p = per[intent];
     if (!p.matched) continue;
-    const total = Math.min(1, p.score + 0.04 * (p.hits - 1));
-    if (!top || total > top.score) top = { intent, score: total, matched: p.matched };
+    ranked.push({
+      intent,
+      score: Math.min(1, p.score + 0.04 * (p.hits - 1)),
+      matched: p.matched,
+    });
   }
-  if (!top) return { intent: 'UNSURE', score: 0, matched: null };
+  if (!ranked.length) return { intent: 'UNSURE', score: 0, matched: null };
+  ranked.sort((a, b) => b.score - a.score);
+
+  const top = ranked[0];
+  const runnerUp = ranked[1];
   const score = Math.round(top.score * 100) / 100;
+
   if (top.score < FLOOR) return { intent: 'UNSURE', score, matched: top.matched };
+
+  // Margin. Two intents scoring within a hair of each other means the evidence
+  // does not separate them, whatever the absolute number says. Asking him again
+  // costs five seconds; starting the wrong task costs the whole interaction and
+  // his confidence in the thing. UNSURE is the cheap error, so prefer it.
+  if (runnerUp && top.score - runnerUp.score < MARGIN) {
+    return { intent: 'UNSURE', score, matched: top.matched };
+  }
   return { intent: top.intent, score, matched: top.matched };
 }

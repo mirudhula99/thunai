@@ -167,10 +167,13 @@ async function checkCapabilities() {
   }
 
   speech.setSarvamAvailable(Boolean(caps.sarvam));
+  thunai.settings.llm = Boolean(caps.llm);
 
   const bits = [
     caps.sarvam ? 'Sarvam: on' : 'Sarvam key not set — using browser speech',
-    caps.llm ? 'LLM: on (' + (caps.llmModel || '') + ')' : 'LLM key not set — using the local planner',
+    caps.llm
+      ? 'LLM: on (' + (caps.llmModel || '') + ') — assist on unknown screens only'
+      : 'LLM key not set — using the local planner',
   ];
   els.capNote.textContent = bits.join(' · ');
 

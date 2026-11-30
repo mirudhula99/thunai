@@ -98,6 +98,9 @@ export async function hasTamilVoice() {
 let currentUtterance = null;
 let currentAudio = null;
 let speakingFlag = false;
+// Resolver for an in-flight Sarvam clip. stopSpeaking() must settle it, or a
+// barge-in leaves speak() pending forever and every awaiting caller deadlocks.
+let currentAudioResolve = null;
 
 export function isSpeaking() {
   return speakingFlag;
@@ -123,6 +126,13 @@ export function stopSpeaking() {
     }
     currentAudio = null;
   }
+  // Settle the clip's promise. Pausing fires no 'ended' event, so without
+  // this the await in speakViaSarvam never returns.
+  if (currentAudioResolve) {
+    const resolve = currentAudioResolve;
+    currentAudioResolve = null;
+    resolve();
+  }
 }
 
 /** Speak via the Sarvam proxy. Returns false if unavailable, so we can fall back. */
@@ -139,11 +149,22 @@ async function speakViaSarvam(text) {
     if (!data.ok || !data.audioBase64) return false;
 
     await new Promise((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        currentAudioResolve = null;
+        resolve();
+      };
+      currentAudioResolve = finish;
+
       const audio = new Audio('data:' + (data.mimeType || 'audio/wav') + ';base64,' + data.audioBase64);
       currentAudio = audio;
-      audio.onended = resolve;
-      audio.onerror = resolve;
-      audio.play().catch(resolve);
+      audio.onended = finish;
+      audio.onerror = finish;
+      // A cancel pauses the clip, which fires no 'ended'; cover it here too.
+      audio.onpause = finish;
+      audio.play().catch(finish);
     });
     currentAudio = null;
     return true;
@@ -191,8 +212,11 @@ export async function speak(tamilText, options = {}) {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = voice;
     utterance.lang = voice.lang || LANG;
-    // Slow. The listener is 70+ and following an instruction, not browsing.
-    utterance.rate = options.rate != null ? options.rate : 0.82;
+    // Near-natural pace, NOT slowed. Stretching an utterance smears the
+    // prosody and is usually less intelligible, not more; what helps an
+    // older listener is a pause between phrases, which say() handles by
+    // speaking one short line at a time.
+    utterance.rate = options.rate != null ? options.rate : 0.95;
     utterance.pitch = 1;
     utterance.volume = 1;
 
@@ -228,8 +252,151 @@ let recognition = null;
 let listening = false;
 let silenceTimer = null;
 
+// Which capture path is live: 'web' (SpeechRecognition) or 'sarvam'
+// (MediaRecorder -> /api/stt). stopListening() has to tear down the right one.
+let listenMode = null;
+let mediaRecorder = null;
+let mediaStream = null;
+let silenceWatch = null;
+
 export function isListening() {
   return listening;
+}
+
+/* ------------------------------------------------------------------ *
+ * Sarvam capture
+ *
+ * The browser's own recogniser is trained mostly on fluent, non-code-mixed
+ * speech. For elderly Tanglish it is the weaker of the two, so when a key is
+ * present we record the audio ourselves and send it to Sarvam through the
+ * server proxy. If ANYTHING here fails we fall back to the browser path
+ * rather than leaving him with a dead microphone.
+ * ------------------------------------------------------------------ */
+
+/** Watch the live input and call back after `quietMs` below the threshold. */
+function watchForSilence(stream, quietMs, onQuiet) {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return () => {};
+  const ctx = new Ctx();
+  const source = ctx.createMediaStreamSource(stream);
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 1024;
+  source.connect(analyser);
+
+  const buffer = new Uint8Array(analyser.fftSize);
+  let quietSince = null;
+  let heardAnything = false;
+  let stopped = false;
+
+  const tick = () => {
+    if (stopped) return;
+    analyser.getByteTimeDomainData(buffer);
+    let sum = 0;
+    for (let i = 0; i < buffer.length; i += 1) {
+      const v = (buffer[i] - 128) / 128;
+      sum += v * v;
+    }
+    const rms = Math.sqrt(sum / buffer.length);
+
+    if (rms > 0.02) {
+      heardAnything = true;
+      quietSince = null;
+    } else if (heardAnything) {
+      // Only start the clock once he has actually said something, or we
+      // would cut him off before he begins.
+      if (quietSince == null) quietSince = Date.now();
+      else if (Date.now() - quietSince > quietMs) {
+        stopped = true;
+        onQuiet();
+        return;
+      }
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+
+  return () => {
+    stopped = true;
+    try { source.disconnect(); } catch { /* ignore */ }
+    try { ctx.close(); } catch { /* ignore */ }
+  };
+}
+
+async function startListeningSarvam({ onResult, onEnd, onError }) {
+  if (!navigator.mediaDevices || !window.MediaRecorder) return false;
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    return false; // permission refused or no device: caller falls back
+  }
+
+  let chunks = [];
+  try {
+    mediaRecorder = new MediaRecorder(mediaStream);
+  } catch {
+    stopTracks();
+    return false;
+  }
+
+  listenMode = 'sarvam';
+  listening = true;
+
+  mediaRecorder.ondataavailable = (event) => {
+    if (event.data && event.data.size) chunks.push(event.data);
+  };
+
+  mediaRecorder.onstop = async () => {
+    listening = false;
+    if (silenceWatch) { silenceWatch(); silenceWatch = null; }
+    stopTracks();
+
+    const blob = new Blob(chunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+    chunks = [];
+    if (!blob.size) {
+      onEnd && onEnd('silence');
+      return;
+    }
+    try {
+      const base64 = await blobToBase64(blob);
+      const res = await fetch('/api/stt', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ audioBase64: base64, mimeType: blob.type }),
+      });
+      const data = res.ok ? await res.json() : null;
+      const transcript = data && data.ok ? String(data.transcript || '') : '';
+      if (transcript) onResult && onResult(transcript, true);
+      onEnd && onEnd(transcript ? 'done' : 'silence');
+    } catch {
+      onError && onError('stt_failed');
+      onEnd && onEnd('error');
+    }
+  };
+
+  silenceWatch = watchForSilence(mediaStream, SILENCE_MS, () => stopListening());
+  mediaRecorder.start();
+  return true;
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = String(reader.result || '');
+      resolve(result.slice(result.indexOf(',') + 1));
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+function stopTracks() {
+  if (mediaStream) {
+    for (const track of mediaStream.getTracks()) {
+      try { track.stop(); } catch { /* ignore */ }
+    }
+    mediaStream = null;
+  }
 }
 
 /**
@@ -243,13 +410,28 @@ export function isListening() {
  * }} handlers
  * @returns {boolean} false if this browser cannot listen at all
  */
-export function startListening({ onResult, onEnd, onError }) {
+export function startListening(handlers) {
+  if (listening) return true;
+
+  // Prefer Sarvam when a key is set: it is the better recogniser for elderly
+  // code-switched Tamil. It is async to start, so we fall back inside the
+  // promise rather than making every caller await.
+  if (sarvamAvailable && navigator.mediaDevices && window.MediaRecorder) {
+    startListeningSarvam(handlers).then((ok) => {
+      if (!ok) startWebRecognition(handlers);
+    });
+    return true;
+  }
+  return startWebRecognition(handlers);
+}
+
+function startWebRecognition({ onResult, onEnd, onError }) {
   if (!SpeechRecognitionImpl) {
     onError && onError('no_recognition');
     return false;
   }
-  if (listening) return true;
 
+  listenMode = 'web';
   recognition = new SpeechRecognitionImpl();
   recognition.lang = LANG;
   recognition.continuous = false;
@@ -264,7 +446,7 @@ export function startListening({ onResult, onEnd, onError }) {
     silenceTimer = setTimeout(() => {
       // 2.5s of quiet. He pauses mid-sentence, so this is deliberately not
       // shorter; anything tighter cuts him off halfway.
-      stopListening('silence');
+      stopListening();
     }, SILENCE_MS);
   };
 
@@ -317,6 +499,25 @@ export function startListening({ onResult, onEnd, onError }) {
 /** Stop listening now. Safe to call when not listening. */
 export function stopListening() {
   clearTimeout(silenceTimer);
+
+  if (listenMode === 'sarvam') {
+    // Do NOT clear `listening` here: the transcript arrives in onstop, and
+    // the recorder's own handler closes the session once it has it.
+    if (silenceWatch) { silenceWatch(); silenceWatch = null; }
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      try {
+        mediaRecorder.stop();
+      } catch {
+        listening = false;
+        stopTracks();
+      }
+    } else {
+      listening = false;
+      stopTracks();
+    }
+    return;
+  }
+
   if (!recognition || !listening) {
     listening = false;
     return;

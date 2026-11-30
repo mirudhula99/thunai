@@ -223,6 +223,14 @@ export const STRINGS = {
     rom: '{name} perula {amount} roobaai. Idhu unga bill-thaanaa?',
     en: 'In the name of {name}, {amount} rupees. Is this your bill?',
   },
+  // Used when the screen has an amount but no readable consumer name. Never
+  // interpolate an empty {name}: "In the name of , 842 rupees" is gibberish
+  // spoken aloud, and this user has only the audio to go on.
+  step_bill_amount_check_noname: {
+    ta: '{amount} ரூபாய் கட்டணும். இது உங்க பில்தானா?',
+    rom: '{amount} roobaai kattanum. Idhu unga bill-thaanaa?',
+    en: '{amount} rupees to pay. Is this your bill?',
+  },
   step_bill_review: {
     ta: 'பில் வந்துடுச்சு. வட்டம் போட்ட இடத்த பாருங்க.',
     rom: 'Bill vandhuduchu. Vattam potta idatha paarunga.',

@@ -139,12 +139,45 @@ shape, then digits.
 
 ## 5. Speech — `speech.js`
 
-* **In**: `webkitSpeechRecognition` / `SpeechRecognition`, `lang = 'ta-IN'`.
-  Tap once to listen; tap again or 2.5 s of silence stops. Never press-and-hold.
-* **Out**: `speechSynthesis`, preferring a `ta-IN` voice. No Tamil voice → a
-  notice, and the flow carries on with captions.
-* If `SARVAM_API_KEY` is set the server proxies Sarvam STT/TTS instead. The
-  keyless path stays complete and is what the demo runs on.
+* **In**, with no key: `webkitSpeechRecognition` / `SpeechRecognition`,
+  `lang = 'ta-IN'`. Tap once to listen; tap again or 2.5 s of silence stops.
+  Never press-and-hold.
+* **In**, with `SARVAM_API_KEY`: `getUserMedia` + `MediaRecorder` capture the
+  audio locally, an `AnalyserNode` watches for 2.5 s of quiet *after he has
+  started speaking*, and the clip goes to `/api/stt`. Sarvam is the better
+  recogniser for elderly code-switched Tamil. Any failure — permission denied,
+  no `MediaRecorder`, a bad response — falls back to the browser recogniser,
+  so the microphone is never left dead.
+* **Out**: `speechSynthesis`, preferring a `ta-IN` voice, at rate **0.95** —
+  near-natural, *not* slowed. Stretching an utterance smears prosody and reads
+  worse to an older listener; the pause between short lines is what carries
+  comprehension. No Tamil voice → a notice, and the flow carries on with
+  captions. With a key, `/api/tts` serves Sarvam audio instead.
+* The keyless path stays complete and is what the demo runs on.
+
+### The transcript is never trusted
+
+Published WER for spontaneous elderly Tamil is 38–42%, and 50–68% for
+Tamil–English code-switching: roughly **one word in three is wrong**. So
+nothing downstream reads the transcript literally. `keyterms` biases the
+decode up front, `classify()` reduces whatever comes back to one of five
+intents or `UNSURE`, and Thunai acts only on a classified intent. Sarvam
+returns no per-utterance confidence score and no n-best list, so there is
+deliberately no confidence threshold anywhere in this codebase.
+
+---
+
+## 5a. The optional LLM assist — `/api/plan`
+
+With `ANTHROPIC_API_KEY` set, one case changes: a screen the fixed `PLANS`
+table does not cover. Previously Thunai dropped the ring and went silent.
+Now it sends the node list and the goal to the model and gets back a node
+index plus a Tamil line.
+
+It still only ever **points**. The reply is validated before use — the index
+must exist, the node must be clickable and not sensitive, the screen must not
+have moved on — and anything unexpected returns to the old behaviour of
+staying quiet. The scripted demo path never touches it.
 
 Sample phrase buttons are always on screen, so **no microphone is ever required**.
 

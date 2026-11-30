@@ -206,7 +206,7 @@ export function mountMockApp(rootEl, { onScreenChange, onTap } = {}) {
     const owing = account.outstanding > 0;
     $('#ma-bill-body').innerHTML = `
       <div class="ma-card">
-        <div class="ma-kv"><span>Consumer name</span><b data-node>${account.name}</b></div>
+        <div class="ma-kv"><span>Consumer name</span><b data-node data-desc="Consumer name">${account.name}</b></div>
         <div class="ma-kv"><span>Consumer no.</span><b data-node>${account.number}</b></div>
         <div class="ma-kv"><span>Billing period</span><b data-node>${account.period}</b></div>
         <div class="ma-kv"><span>Units consumed</span><b data-node>${account.units} kWh</b></div>

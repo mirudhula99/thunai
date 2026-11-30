@@ -16,8 +16,10 @@
  *   - screen-space bounds (getBoundsInScreen)
  *   - isClickable()
  *   - and the one that matters most: nodes the app has marked secure, which
- *     we must refuse to read. On Android that is FLAG_SECURE / a password
- *     field; here it is data-sensitive="true".
+ *     we must refuse to read. On Android that is a view marked
+ *     accessibilityDataSensitive (withheld from any service not declared
+ *     isAccessibilityTool) or a password field; here it is
+ *     data-sensitive="true".
  */
 
 /**
