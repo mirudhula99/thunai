@@ -1,0 +1,614 @@
+/* ==========================================================================
+   Thunai - base.css
+   The "judge chrome": everything around the phone. The phone's contents
+   (.mockapp) and Thunai's overlay (.thunai-layer and friends) live in other
+   files. Dark, neutral, editorial surface so the bright phone screen is the
+   hero of the page.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Design tokens
+   -------------------------------------------------------------------------- */
+:root {
+  /* Surfaces */
+  --bg:            #121316;
+  --bg-raised:     #1a1c21;
+  --bg-sunken:     #0d0e10;
+  --bg-hover:      #23262d;
+  --line:          #2a2d35;
+  --line-strong:   #3a3e48;
+
+  /* Text */
+  --ink:           #ecebe6;
+  --ink-soft:      #b4b3ad;
+  --ink-faint:     #7d7e84;
+
+  /* Accents (echo the favicon: blue app, orange ring) */
+  --accent:        #f97316;
+  --accent-ink:    #1a0d02;
+  --accent-soft:   rgba(249, 115, 22, 0.16);
+  --blue:          #3b82f6;
+  --focus:         #fbbf24;
+  --on:            #34d399;
+
+  /* Phone */
+  --bezel:         #07080a;
+  --bezel-edge:    #2b2e36;
+  --bezel-w:       12px;
+  --phone-radius:  44px;
+  --screen-w:      390px;
+  --screen-h:      760px;
+
+  /* Type */
+  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Tamil',
+             'Nirmala UI', 'Latha', 'Helvetica Neue', Arial, sans-serif;
+  --font-ta: 'Noto Sans Tamil', 'Nirmala UI', 'Latha', 'Vijaya', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, Menlo,
+               'Liberation Mono', monospace;
+
+  /* Layout */
+  --gap:           28px;
+  --panel-w:       340px;
+  --radius:        12px;
+  --radius-sm:     8px;
+  --ease:          160ms ease;
+}
+
+/* --------------------------------------------------------------------------
+   2. Reset
+   -------------------------------------------------------------------------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  color-scheme: dark;
+}
+
+body, h1, h2, h3, p, pre, figure { margin: 0; }
+
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+pre { white-space: pre; }
+
+[hidden] { display: none !important; }
+
+/* --------------------------------------------------------------------------
+   3. Page
+   -------------------------------------------------------------------------- */
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(900px 500px at 50% -10%, rgba(59, 130, 246, 0.10), transparent 70%),
+    radial-gradient(700px 400px at 90% 30%, rgba(249, 115, 22, 0.05), transparent 70%),
+    var(--bg);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+strong { font-weight: 650; color: var(--ink); }
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  padding: 0.08em 0.4em;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--accent);
+}
+
+:focus { outline: none; }
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   4. Judge header
+   -------------------------------------------------------------------------- */
+.judge-head {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 44px 24px 8px;
+  text-align: center;
+}
+
+.judge-title {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 18px;
+  margin-bottom: 14px;
+  line-height: 1.1;
+}
+
+.judge-title-ta {
+  font-family: var(--font-ta);
+  font-size: clamp(3rem, 8vw, 4.75rem);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.judge-title-en {
+  font-size: clamp(1rem, 2.4vw, 1.25rem);
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.judge-line {
+  max-width: 62ch;
+  margin: 0 auto;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+/* --------------------------------------------------------------------------
+   5. Stage layout: [ phone + phrases ] [ panel ]
+   -------------------------------------------------------------------------- */
+.stage {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--gap);
+  padding: 32px 24px 40px;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.phone-wrap {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  width: calc(var(--screen-w) + var(--bezel-w) * 2);
+  max-width: 100%;
+}
+
+/* --------------------------------------------------------------------------
+   6. The phone
+   -------------------------------------------------------------------------- */
+.phone {
+  position: relative;
+  width: calc(var(--screen-w) + var(--bezel-w) * 2);
+  max-width: 100%;
+  padding: var(--bezel-w);
+  background: linear-gradient(145deg, #1b1d23, var(--bezel) 40%);
+  border-radius: var(--phone-radius);
+  border: 1px solid var(--bezel-edge);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 2px 4px rgba(0, 0, 0, 0.5),
+    0 18px 40px rgba(0, 0, 0, 0.55),
+    0 50px 90px -20px rgba(0, 0, 0, 0.7);
+}
+
+/* Side buttons, purely decorative */
+.phone::before,
+.phone::after {
+  content: '';
+  position: absolute;
+  width: 3px;
+  background: var(--bezel-edge);
+  border-radius: 2px;
+}
+.phone::before { left: -4px;  top: 130px; height: 56px; }
+.phone::after  { right: -4px; top: 170px; height: 84px; }
+
+.phone-notch {
+  position: absolute;
+  top: calc(var(--bezel-w) + 9px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 92px;
+  height: 24px;
+  background: var(--bezel);
+  border-radius: 14px;
+  z-index: 50;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+.phone-notch::after {
+  /* camera lens */
+  content: '';
+  position: absolute;
+  right: 14px;
+  top: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #2c3a55, #0b0f18 70%);
+}
+
+/* Thunai's overlay positions against this box; the mock app scrolls in it. */
+.phone-viewport {
+  position: relative;
+  width: var(--screen-w);
+  max-width: 100%;
+  height: var(--screen-h);
+  overflow: hidden;
+  background: #fff;
+  color: #111;
+  border-radius: calc(var(--phone-radius) - var(--bezel-w));
+  isolation: isolate;
+}
+
+/* --------------------------------------------------------------------------
+   7. Sample phrases (no-microphone fallback)
+   -------------------------------------------------------------------------- */
+.phrases {
+  width: 100%;
+  padding: 18px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.phrases-h {
+  margin-bottom: 14px;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.phrases-h span {
+  font-weight: 450;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--ink-faint);
+}
+
+.phrases-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.phrase {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 16px;
+  text-align: left;
+  background: var(--bg-sunken);
+  border: 1px solid var(--line-strong);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  transition: background var(--ease), border-color var(--ease), transform var(--ease);
+  -webkit-tap-highlight-color: transparent;
+}
+.phrase:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent);
+}
+.phrase:active {
+  transform: scale(0.985);
+  background: var(--accent-soft);
+}
+
+.phrase-ta {
+  font-family: var(--font-ta);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.phrase-rom {
+  font-size: 0.8125rem;
+  font-style: italic;
+  line-height: 1.3;
+  color: var(--ink-soft);
+}
+
+/* --------------------------------------------------------------------------
+   8. Demo panel
+   -------------------------------------------------------------------------- */
+.panel {
+  flex: 0 0 var(--panel-w);
+  width: var(--panel-w);
+  max-width: 100%;
+  padding: 22px 20px 8px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+
+.panel-h {
+  font-size: 1.125rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+.panel-sub {
+  margin: 2px 0 18px;
+  font-size: 0.8125rem;
+  color: var(--ink-faint);
+}
+
+.panel-group {
+  padding: 16px 0 18px;
+  border-top: 1px solid var(--line);
+}
+.panel-group h3 {
+  margin-bottom: 10px;
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.panel-note {
+  margin: 8px 0 12px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--ink-faint);
+}
+.panel-group > .panel-note:last-child { margin-bottom: 0; }
+
+/* Buttons */
+.panel-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pbtn {
+  flex: 1 1 calc(50% - 4px);
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 0.8125rem;
+  font-weight: 550;
+  line-height: 1.2;
+  text-align: center;
+  background: var(--bg-sunken);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  transition: background var(--ease), border-color var(--ease), transform var(--ease);
+  -webkit-tap-highlight-color: transparent;
+}
+.pbtn:hover {
+  background: var(--bg-hover);
+  border-color: var(--ink-faint);
+}
+.pbtn:active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  transform: translateY(1px);
+}
+.pbtn-wide {
+  flex-basis: 100%;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 650;
+}
+.pbtn-wide:hover {
+  background: #fb8b3a;
+  border-color: #fb8b3a;
+}
+.pbtn-wide:active { background: #ea6a0c; border-color: #ea6a0c; }
+
+/* Toggle switch: label > hidden checkbox + track/thumb + text */
+.switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  opacity: 0;
+}
+
+.switch-track {
+  position: relative;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 26px;
+  background: var(--bg-sunken);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  transition: background var(--ease), border-color var(--ease);
+}
+.switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  background: var(--ink-faint);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  transition: transform var(--ease), background var(--ease);
+}
+
+.switch-label {
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.switch:hover .switch-track { border-color: var(--ink-faint); }
+
+.switch input:checked + .switch-track {
+  background: rgba(52, 211, 153, 0.22);
+  border-color: var(--on);
+}
+.switch input:checked + .switch-track .switch-thumb {
+  transform: translateX(18px);
+  background: var(--on);
+}
+
+.switch input:focus-visible + .switch-track {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* Live node dump */
+.nodes {
+  max-height: 200px;
+  overflow: auto;
+  padding: 12px;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  tab-size: 2;
+  background: var(--bg-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: #9fd4b0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.nodes:focus-visible { outline-offset: 0; }
+
+/* --------------------------------------------------------------------------
+   9. Judge footer
+   -------------------------------------------------------------------------- */
+.judge-foot {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+  border-top: 1px solid var(--line);
+}
+.judge-foot h2 {
+  margin-bottom: 10px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.judge-foot p {
+  font-size: 0.9375rem;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+/* --------------------------------------------------------------------------
+   10. Tablet and narrow desktop: stack the panel below the phone
+   -------------------------------------------------------------------------- */
+@media (max-width: 900px) {
+  .stage {
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    padding: 24px 16px 32px;
+  }
+  .panel {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: calc(var(--screen-w) + var(--bezel-w) * 2);
+  }
+  .judge-head { padding-top: 32px; }
+}
+
+/* --------------------------------------------------------------------------
+   11. Phone-sized screens: the frame disappears and the app fills the screen
+   -------------------------------------------------------------------------- */
+@media (max-width: 430px) {
+  :root {
+    --bezel-w: 0px;
+    --phone-radius: 0px;
+  }
+
+  .judge-head { padding: 20px 16px 4px; }
+  .judge-title { gap: 12px; margin-bottom: 8px; }
+  .judge-line { font-size: 0.9375rem; }
+
+  .stage {
+    padding: 12px 0 24px;
+    gap: 20px;
+    align-items: stretch;
+  }
+
+  .phone-wrap {
+    width: 100%;
+    gap: 16px;
+  }
+
+  .phone {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .phone::before,
+  .phone::after,
+  .phone-notch { display: none; }
+
+  .phone-viewport {
+    width: 100%;
+    height: calc(100vh - 24px);
+    height: calc(100dvh - 24px);
+    min-height: 600px;
+    max-height: 860px;
+    border-radius: 0;
+  }
+
+  .phrases,
+  .panel {
+    max-width: none;
+    align-self: center;
+    width: calc(100% - 24px);
+  }
+
+  .phrase-ta { font-size: 1.25rem; }
+
+  .judge-foot { padding: 24px 16px 48px; }
+}
+
+/* Very small phones */
+@media (max-width: 340px) {
+  .judge-title-ta { font-size: 2.5rem; }
+  .pbtn { flex-basis: 100%; }
+  .panel { padding: 18px 14px 6px; }
+}
+
+/* --------------------------------------------------------------------------
+   12. Reduced motion
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .phrase,
+  .pbtn,
+  .switch-track,
+  .switch-thumb {
+    transition: none;
+  }
+  .phrase:active,
+  .pbtn:active { transform: none; }
+}

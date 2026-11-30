@@ -1,0 +1,32 @@
+# Thunai - `docker compose up` from a fresh clone, nothing else.
+#
+# No .env file is required. The full electricity-bill flow runs with no API
+# keys at all. `env_file` is marked optional so compose does not error when
+# .env is absent, which is the normal case for a judge.
+services:
+  thunai:
+    build: .
+    image: thunai:local
+    container_name: thunai
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      # Optional stretch keys. Empty is fine and is the default.
+      SARVAM_API_KEY: "${SARVAM_API_KEY:-}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      LLM_MODEL: "${LLM_MODEL:-claude-haiku-5-5}"
+    env_file:
+      - path: .env
+        required: false
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 3s
+      start_period: 3s
+      retries: 3

@@ -1,0 +1,581 @@
+/* ==========================================================================
+   Thunai - thunai.css
+   The guide layer that sits on top of the mock app inside .phone-viewport.
+   base.css is dark and editorial; everything here is deliberately the
+   opposite: bright, plain, high contrast, huge targets, one thing at a time.
+   The user is a man of 70+ who cannot read English. Nothing here may be
+   thin, grey-on-grey, small, or decorative enough to compete with the ring.
+
+   Z-INDEX LAYERING (inside #thunai-layer, lowest to highest)
+     10  .ring            points at the next tap; must sit over the app
+     15  .not-watching    calm PIN-screen badge
+     20  .caption         the bottom text strip
+     30  .notices         small status chips
+     40  .picture-buttons the speech-failure fallback panel
+     60  .mic             always reachable, above every panel but the warning
+    100  .scam-warning     full-screen, above everything including the mic
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Local tokens (reuse base.css --accent, --focus, --font-ta)
+   -------------------------------------------------------------------------- */
+.thunai-layer {
+  --t-mic:        #1d4ed8;
+  --t-mic-deep:   #1e3a8a;
+  --t-mic-speak:  #0f766e;   /* teal: clearly not the listening blue */
+  --t-ink:        #000;
+  --t-paper:      #fff;
+  --t-grey:       #4b5563;   /* 7.5:1 on white, still readable for judges */
+  --t-warn-bg:    #fff7ed;
+  --t-warn-ink:   #7c2d12;
+  --t-danger:     #b91c1c;
+  --t-inset:      16px;      /* mic distance from viewport edges */
+  --t-mic-size:   72px;
+  --t-caption-gutter: calc(var(--t-inset) * 2 + var(--t-mic-size) - 4px);
+}
+
+/* --------------------------------------------------------------------------
+   2. The layer itself - THE POINTER-EVENTS DISCIPLINE
+   The layer covers the entire phone screen so children can be positioned
+   against it, but it must be completely transparent to touches. The user has
+   to tap the real app underneath; if this box caught the click, Thunai would
+   be standing between him and the button. So: the layer and the ring are
+   pointer-events:none, and ONLY the few genuinely interactive children
+   (.mic, .scam-warning, .picture-buttons, .pb-close) opt back in. The
+   caption and notices are read-only, so they stay click-through too.
+   -------------------------------------------------------------------------- */
+.thunai-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  font-family: var(--font-ta);
+  overflow: hidden;
+}
+
+.thunai-layer button {
+  font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* --------------------------------------------------------------------------
+   3. The ring
+   A HOLLOW ring: transparent centre, so the button it surrounds is never
+   covered or dimmed. JS sets left/top/width/height inline (px, relative to
+   the viewport). The border is the orange accent; the box-shadows add a
+   white halo (separates it from dark app chrome) and a soft orange outer
+   glow (separates it from busy light content). Only position/size/opacity
+   transition, so the ring glides between targets. The pulse animates the
+   glow only, never the geometry, so it cannot fight the glide.
+   -------------------------------------------------------------------------- */
+.ring {
+  position: absolute;
+  z-index: 10;
+  box-sizing: border-box;
+  background: transparent;
+  border: 5px solid var(--accent);
+  border-radius: 18px;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 3px rgba(255, 255, 255, 0.95),
+    0 0 0 7px rgba(249, 115, 22, 0.45),
+    0 0 22px 8px rgba(249, 115, 22, 0.45);
+  transition:
+    left 420ms cubic-bezier(.4, 0, .2, 1),
+    top 420ms cubic-bezier(.4, 0, .2, 1),
+    width 420ms cubic-bezier(.4, 0, .2, 1),
+    height 420ms cubic-bezier(.4, 0, .2, 1),
+    opacity 200ms ease;
+  animation: ring-pulse 1.8s ease-in-out infinite;
+}
+
+/* Set by JS while gliding; a softer glow reads as "I am moving". */
+.ring.is-moving {
+  opacity: 0.85;
+}
+
+@keyframes ring-pulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 3px rgba(255, 255, 255, 0.95),
+      0 0 0 7px rgba(249, 115, 22, 0.45),
+      0 0 18px 6px rgba(249, 115, 22, 0.40);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px rgba(255, 255, 255, 0.95),
+      0 0 0 11px rgba(249, 115, 22, 0.28),
+      0 0 30px 12px rgba(249, 115, 22, 0.55);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4. Caption - BLACK ON WHITE, pinned to the bottom
+   Specified and non-negotiable: pure black text on pure white, even though
+   the page around the phone is dark. Colours are hard-coded (not inherited)
+   so no theme or parent colour can ever change them. Right padding keeps
+   text clear of the 72px mic that floats at the bottom-right corner. The
+   height is capped and the Tamil is allowed to wrap to three lines.
+   The caption is read-only so it stays pointer-events:none: a tap on it
+   falls through to whatever app button lies underneath.
+   -------------------------------------------------------------------------- */
+.caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  box-sizing: border-box;
+  max-height: 232px;
+  overflow: hidden;
+  padding: 14px var(--t-caption-gutter) 16px 18px;
+  background: var(--t-paper);
+  color: var(--t-ink);
+  border-top: 4px solid var(--accent);
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+  animation: caption-in 220ms ease-out;
+}
+
+.caption-ta {
+  margin: 0;
+  font-family: var(--font-ta);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0;
+  color: var(--t-ink);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Small helper lines for the judges; the user never needs them. */
+.caption-rom,
+.caption-en {
+  margin: 4px 0 0;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--t-grey);
+}
+.caption-rom { font-style: italic; }
+.caption-rom:empty,
+.caption-en:empty { display: none; }
+
+@keyframes caption-in {
+  from { transform: translateY(14px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+/* --------------------------------------------------------------------------
+   5. The mic
+   Exactly 72 x 72, bottom-right, circular, strong blue, white glyph, high
+   elevation. It is never hidden and sits above every panel except the scam
+   warning. Two states must never be confused:
+     .is-listening - blue, with a ring that pulses OUTWARD (we hear you)
+     .is-speaking  - teal, steady glow, no outward pulse (Thunai is talking)
+   -------------------------------------------------------------------------- */
+.mic {
+  position: absolute;
+  right: var(--t-inset);
+  bottom: var(--t-inset);
+  z-index: 60;
+  box-sizing: border-box;
+  width: 72px;
+  height: 72px;
+  min-width: 72px;
+  min-height: 72px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--t-mic);
+  color: #fff;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.40),
+    0 3px 6px rgba(0, 0, 0, 0.35);
+  transition: background 160ms ease, box-shadow 160ms ease, transform 120ms ease;
+}
+.mic:hover  { background: #1e40af; }
+.mic:active { transform: scale(0.94); background: var(--t-mic-deep); }
+
+.mic-icon {
+  position: relative;
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  fill: #fff;
+  pointer-events: none;
+}
+
+/* The pulse ring: invisible at rest, animates outward only when listening. */
+.mic-pulse {
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 4px solid rgba(29, 78, 216, 0.75);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mic.is-listening { background: var(--t-mic); }
+.mic.is-listening .mic-pulse {
+  animation: mic-pulse 1.3s ease-out infinite;
+}
+
+.mic.is-speaking {
+  background: var(--t-mic-speak);
+  box-shadow:
+    0 0 0 5px rgba(15, 118, 110, 0.35),
+    0 0 22px 8px rgba(15, 118, 110, 0.55),
+    0 10px 24px rgba(0, 0, 0, 0.40);
+}
+.mic.is-speaking:hover { background: #0d9488; }
+
+@keyframes mic-pulse {
+  0%   { transform: scale(1);   opacity: 0.85; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+
+/* --------------------------------------------------------------------------
+   6. "Not watching" badge (PIN screen)
+   Calm and reassuring: soft green on white, a closed-eyes glyph, Tamil first.
+   It tells him Thunai has gone quiet; it must never look like an alert.
+   -------------------------------------------------------------------------- */
+.not-watching {
+  position: absolute;
+  top: 44px;
+  left: 50%;
+  z-index: 15;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+  padding: 10px 18px;
+  background: #ecfdf5;
+  color: #064e3b;
+  border: 2px solid #059669;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.nw-eye { font-size: 26px; line-height: 1; }
+.nw-ta {
+  font-family: var(--font-ta);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.nw-en {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  color: #065f46;
+}
+
+/* --------------------------------------------------------------------------
+   7. Scam warning - full screen, highest layer
+   Serious but not terrifying: warm amber, one red accent, large Tamil.
+   It sits above the mic, because a warning he cannot see is useless, but it
+   never traps him: "continue" is a full-size button in plain sight, only
+   quieter than the family button. The overlay scrolls on very short screens
+   so both buttons are always reachable.
+   -------------------------------------------------------------------------- */
+.scam-warning {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  background: var(--t-warn-bg);
+  pointer-events: auto;
+  overflow-y: auto;
+  animation: fade-in 200ms ease-out;
+}
+
+.scam-inner {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 44px 22px 28px;
+  box-sizing: border-box;
+  text-align: center;
+  border-top: 10px solid var(--t-danger);
+}
+
+.scam-icon {
+  margin: 0 auto 8px;
+  font-size: 64px;
+  line-height: 1;
+  color: var(--t-danger);
+}
+
+.scam-ta {
+  margin: 0 0 8px;
+  font-family: var(--font-ta);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.5;
+  color: var(--t-warn-ink);
+}
+.scam-rom,
+.scam-en {
+  margin: 0 0 4px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  color: #57534e;
+}
+.scam-rom { font-style: italic; }
+.scam-en  { margin-bottom: 22px; }
+
+.scam-btn {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 68px;
+  margin: 0 0 14px;
+  padding: 12px 18px;
+  font-family: var(--font-ta);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: center;
+  border-radius: 16px;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 120ms ease, background 120ms ease;
+}
+.scam-btn:active { transform: scale(0.98); }
+
+/* Primary: solid, saturated, impossible to miss. */
+.scam-btn-family {
+  background: var(--t-danger);
+  color: #fff;
+  border: 3px solid #7f1d1d;
+  box-shadow: 0 6px 14px rgba(127, 29, 29, 0.35);
+}
+.scam-btn-family:hover { background: #991b1b; }
+
+/* Secondary: same size and legibility, calmer styling. Never hidden. */
+.scam-btn-continue {
+  min-height: 64px;
+  margin-bottom: 0;
+  background: #fff;
+  color: #1f2937;
+  border: 3px solid #78716c;
+  font-weight: 700;
+}
+.scam-btn-continue:hover { background: #f5f5f4; }
+
+/* --------------------------------------------------------------------------
+   8. Picture buttons - the fallback when speech will not work
+   A bright panel over the app with a 2x2 grid of very large buttons. It is
+   the easiest thing on screen to hit, so every cell is at least 120px tall.
+   Bottom padding leaves the caption (and mic) visible beneath it.
+   -------------------------------------------------------------------------- */
+.picture-buttons {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 52px 14px 150px;
+  background: #fff;
+  color: var(--t-ink);
+  pointer-events: auto;
+  overflow-y: auto;
+  animation: fade-in 200ms ease-out;
+}
+
+.pb-heading {
+  margin: 0 0 14px;
+  padding-right: 52px;
+  font-family: var(--font-ta);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.45;
+  color: var(--t-ink);
+}
+
+.pb-grid {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: minmax(130px, 1fr);
+  gap: 12px;
+}
+
+/* Class injected by JS: one big picture button. */
+.pb-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 130px;
+  padding: 12px 8px;
+  background: #eff6ff;
+  color: var(--t-ink);
+  border: 4px solid var(--t-mic);
+  border-radius: 20px;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 4px 10px rgba(29, 78, 216, 0.25);
+  transition: transform 120ms ease, background 120ms ease;
+}
+.pb-btn:hover  { background: #dbeafe; }
+.pb-btn:active { transform: scale(0.97); background: #bfdbfe; }
+
+.pb-btn-icon {
+  font-size: 54px;
+  line-height: 1.1;
+}
+.pb-btn-ta {
+  font-family: var(--font-ta);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.pb-close {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--t-ink);
+  background: #f3f4f6;
+  border: 3px solid #374151;
+  border-radius: 50%;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.pb-close:hover { background: #e5e7eb; }
+
+/* --------------------------------------------------------------------------
+   9. Notices
+   Small status chips near the top ("no Tamil voice", "offline", "key not
+   set"). Informational only, so click-through. Chips are injected by JS.
+   -------------------------------------------------------------------------- */
+.notices {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.notice {
+  max-width: 100%;
+  padding: 6px 12px;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  background: #1f2937;
+  color: #fff;
+  border: 1px solid #fff;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+  animation: fade-in 200ms ease-out;
+}
+.notice-warn {
+  background: #fef3c7;
+  color: #78350f;
+  border-color: #b45309;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* --------------------------------------------------------------------------
+   10. Focus: visible outlines on every interactive control
+   Outline plus a black halo so it reads on blue, red and white alike.
+   -------------------------------------------------------------------------- */
+.mic:focus-visible,
+.scam-btn:focus-visible,
+.pb-btn:focus-visible,
+.pb-close:focus-visible {
+  outline: 4px solid var(--focus);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 7px #000;
+}
+
+/* --------------------------------------------------------------------------
+   11. Small and short screens
+   base.css makes the viewport full-bleed at 430px and below. Everything above
+   is positioned with inset / percentages / calc, never a 390px assumption;
+   these only tighten things a little on very narrow or short phones.
+   -------------------------------------------------------------------------- */
+@media (max-width: 430px) {
+  .caption { max-height: 38%; }
+  .not-watching { top: 14px; }
+}
+@media (max-width: 350px) {
+  .caption-ta { font-size: 25px; }
+  .scam-ta { font-size: 25px; }
+  .pb-btn-icon { font-size: 46px; }
+  .pb-btn-ta { font-size: 19px; }
+}
+@media (max-height: 640px) {
+  .scam-inner { justify-content: flex-start; padding-top: 24px; }
+  .scam-icon { font-size: 44px; }
+}
+
+/* --------------------------------------------------------------------------
+   12. Reduced motion
+   No pulses, no entrance animations. The ring position transition is kept
+   (short) because a sudden jump is disorienting.
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .ring,
+  .caption,
+  .scam-warning,
+  .picture-buttons,
+  .notice,
+  .mic.is-listening .mic-pulse {
+    animation: none;
+  }
+  /* Keep a static cue so "listening" is still visible without motion. */
+  .mic.is-listening .mic-pulse { opacity: 0.7; transform: scale(1.25); }
+  .ring {
+    transition:
+      left 120ms linear, top 120ms linear,
+      width 120ms linear, height 120ms linear;
+  }
+  .mic, .scam-btn, .pb-btn { transition: none; }
+}
